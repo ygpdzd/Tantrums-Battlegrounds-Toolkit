@@ -48,6 +48,7 @@ namespace HsbgCardLookup.Ui
         private ArrangeTarget _arranging = ArrangeTarget.None;      // which feature is being positioned
         private ArrangeTarget _arrangeTargetOnPage = ArrangeTarget.None;  // what THIS page's button arranges
         private Border _arrangeBtn;          // the Arrange/Done toggle button (on the current page, if any)
+        private Border _alertArrangeBtn;     // Card Search's own Arrange button for the tracked-shop alert
         // Every right-hand control on a settings row (key binding, On/Off pill, cycler, action button)
         // uses this, so their left AND right edges line up down the page.
         private const double ControlW = 106;
@@ -322,6 +323,7 @@ namespace HsbgCardLookup.Ui
             _hudPreview?.Close(); _hudPreview = null;
             _giftPreview?.Close(); _giftPreview = null;
             _arrangeBtn = null; _arrangeBtnLabel = null;
+            _alertArrangeBtn = null;
             _arrangeTargetOnPage = ArrangeTarget.None;
             _pageRefresh = null;   // page-local; rebuilt when its page shows
             _pageMaster = master;
@@ -1318,12 +1320,30 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }));
 
-            stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.alertTrackedInShop"), _config.AlertTrackedInShop, v =>
+            // A dedicated arrange button for the alert strip: this page already uses its single
+            // arrange slot for the search button, so the alert gets its own small button here.
+            var alertFlow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var alertToggle = ToggleRow(Strings.T("settings.cardSearch.alertTrackedInShop"), _config.AlertTrackedInShop, v =>
             {
                 _config.AlertTrackedInShop = v;
                 _status.Text = v ? Strings.T("settings.cardSearch.alertTrackedInShopOn") : Strings.T("settings.cardSearch.alertTrackedInShopOff");
                 Changed();
-            }));
+                UpdateAlertArrangeButton();
+            });
+            alertFlow.Children.Add(alertToggle);
+            _alertArrangeBtn = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 4, 10, 4), Cursor = Cursors.Hand,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+                Child = new TextBlock { Text = Strings.T("settings.cardSearch.arrangeAlert"), Foreground = UiKit.TextPrimary, FontSize = 13 }
+            };
+            _alertArrangeBtn.MouseLeftButtonUp += (s, e) => SetArrange(_arranging == ArrangeTarget.TrackedShopAlert ? ArrangeTarget.None : ArrangeTarget.TrackedShopAlert);
+            Tip.Set(_alertArrangeBtn, Strings.T("settings.common.arrangeHint"));
+            alertFlow.Children.Add(_alertArrangeBtn);
+            stack.Children.Add(alertFlow);
+            _modeRefresh.Add(UpdateAlertArrangeButton);
+            UpdateAlertArrangeButton();
 
             stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.trackOnMiddleClick"), _config.TrackOnMiddleClick, v =>
             {
@@ -2668,6 +2688,7 @@ namespace HsbgCardLookup.Ui
                 ? Strings.T("settings.common.arranging")
                 : Strings.T("settings.common.positionSaved");
             UpdateArrangeRow();
+            UpdateAlertArrangeButton();
         }
 
         /// <summary>The overlay's own Done button was clicked. Ends the session and repaints this
@@ -2703,7 +2724,8 @@ namespace HsbgCardLookup.Ui
             }
             // A moment for the game to settle its window (it opens small, then takes its real size).
             try { await System.Threading.Tasks.Task.Delay(3000, cts.Token); } catch { return; }
-            if (_arrangeTargetOnPage == target && _arranging == ArrangeTarget.None && IsLoaded)
+            if ((_arrangeTargetOnPage == target || (target == ArrangeTarget.TrackedShopAlert && _alertArrangeBtn != null))
+                && _arranging == ArrangeTarget.None && IsLoaded)
                 SetArrange(target);
         }
 
@@ -2732,11 +2754,31 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.Boards: return _config.ShowOpponentBoards;
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
+                case ArrangeTarget.TrackedShopAlert: return _config.AlertTrackedInShop;
                 case ArrangeTarget.Odds: return _config.ShowFightOdds;
                 case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
                 case ArrangeTarget.EffectPin: return _config.ShowEffectsPanel && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
                 default: return false;
             }
+        }
+
+        // The Card Search page's alert Arrange button is independent of the page's single arrange
+        // slot (which the search button owns). Keep its enabled/label state in step with the session.
+        private void UpdateAlertArrangeButton()
+        {
+            if (_alertArrangeBtn == null) return;
+            bool enabled = ArrangeTargetEnabled(ArrangeTarget.TrackedShopAlert);
+            bool on = _arranging == ArrangeTarget.TrackedShopAlert;
+            _alertArrangeBtn.IsEnabled = enabled;
+            _alertArrangeBtn.Opacity = enabled ? 1.0 : 0.5;
+            _alertArrangeBtn.Cursor = enabled ? Cursors.Hand : Cursors.Arrow;
+            var label = _alertArrangeBtn.Child as TextBlock;
+            if (label != null)
+            {
+                label.Text = on ? Strings.T("settings.common.done") : Strings.T("settings.cardSearch.arrangeAlert");
+                label.Foreground = on ? UiKit.AccentBrush : UiKit.TextPrimary;
+            }
+            _alertArrangeBtn.BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush;
         }
 
         private void UpdateArrangeRow()

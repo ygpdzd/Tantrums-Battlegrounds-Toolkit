@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Відстеження середнім кліком увімкнено.",
   "settings.cardSearch.trackOnMiddleClickOff": "Відстеження середнім кліком вимкнено.",
   "trackedShop.middleAdded": "Відстежується: {0}",
-  "trackedShop.middleRemoved": "Більше не відстежується: {0}"
+  "trackedShop.middleRemoved": "Більше не відстежується: {0}",
+  "arrange.target.trackedShopAlert": "смуга сповіщення магазину",
+  "settings.cardSearch.arrangeAlert": "Позиція"
 }

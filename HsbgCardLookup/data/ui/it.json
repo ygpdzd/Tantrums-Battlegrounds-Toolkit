@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Tracciamento con tasto medio attivo.",
   "settings.cardSearch.trackOnMiddleClickOff": "Tracciamento con tasto medio disattivato.",
   "trackedShop.middleAdded": "Tracciamento di {0}",
-  "trackedShop.middleRemoved": "{0} non più tracciato"
+  "trackedShop.middleRemoved": "{0} non più tracciato",
+  "arrange.target.trackedShopAlert": "avviso della bottega",
+  "settings.cardSearch.arrangeAlert": "Posizione"
 }

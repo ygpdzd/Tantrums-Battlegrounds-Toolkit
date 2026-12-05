@@ -61,6 +61,9 @@ namespace HsbgCardLookup.Config
         // Master switch for the shop alert. On by default: pinning a card is an explicit request to
         // be told when it appears, and the alert only shows up in a match anyway.
         public bool AlertTrackedInShop { get; set; } = true;
+        // Where the shop-alert strip sits. Unset = its default top-centre spot; the user drags it in
+        // the "arrange" session from Settings → Card Search, and the fraction is saved here.
+        public HudPlacement TrackedShopAlertHud { get; set; }
         // Middle-click a card in the game (shop, board, hand, trinket slot…) to add/remove it from
         // the tracked list. On by default — the direct, mouse-only way to track a card.
         public bool TrackOnMiddleClick { get; set; } = true;

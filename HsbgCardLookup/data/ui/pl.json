@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Śledzenie środkowym przyciskiem włączone.",
   "settings.cardSearch.trackOnMiddleClickOff": "Śledzenie środkowym przyciskiem wyłączone.",
   "trackedShop.middleAdded": "Śledzenie: {0}",
-  "trackedShop.middleRemoved": "Nie śledzono już: {0}"
+  "trackedShop.middleRemoved": "Nie śledzono już: {0}",
+  "arrange.target.trackedShopAlert": "pasek powiadomień sklepu",
+  "settings.cardSearch.arrangeAlert": "Pozycja"
 }

@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Seguimiento con clic medio activado.",
   "settings.cardSearch.trackOnMiddleClickOff": "Seguimiento con clic medio desactivado.",
   "trackedShop.middleAdded": "Siguiendo a {0}",
-  "trackedShop.middleRemoved": "{0} dejó de seguirse"
+  "trackedShop.middleRemoved": "{0} dejó de seguirse",
+  "arrange.target.trackedShopAlert": "aviso de la tienda",
+  "settings.cardSearch.arrangeAlert": "Posición"
 }

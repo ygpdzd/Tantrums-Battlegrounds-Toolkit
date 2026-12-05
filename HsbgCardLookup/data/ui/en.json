@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Middle-click tracking on.",
   "settings.cardSearch.trackOnMiddleClickOff": "Middle-click tracking off.",
   "trackedShop.middleAdded": "Tracking {0}",
-  "trackedShop.middleRemoved": "Untracked {0}"
+  "trackedShop.middleRemoved": "Untracked {0}",
+  "arrange.target.trackedShopAlert": "shop alert strip",
+  "settings.cardSearch.arrangeAlert": "Position"
 }

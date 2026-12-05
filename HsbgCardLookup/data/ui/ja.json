@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "ミドルクリック追跡 オン。",
   "settings.cardSearch.trackOnMiddleClickOff": "ミドルクリック追跡 オフ。",
   "trackedShop.middleAdded": "{0} を追跡中",
-  "trackedShop.middleRemoved": "{0} の追跡を解除"
+  "trackedShop.middleRemoved": "{0} の追跡を解除",
+  "arrange.target.trackedShopAlert": "店舗アラート",
+  "settings.cardSearch.arrangeAlert": "配置"
 }

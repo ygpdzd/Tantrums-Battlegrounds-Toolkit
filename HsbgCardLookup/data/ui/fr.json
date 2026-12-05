@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Suivi par clic molette activé.",
   "settings.cardSearch.trackOnMiddleClickOff": "Suivi par clic molette désactivé.",
   "trackedShop.middleAdded": "Suivi de {0}",
-  "trackedShop.middleRemoved": "{0} n'est plus suivi"
+  "trackedShop.middleRemoved": "{0} n'est plus suivi",
+  "arrange.target.trackedShopAlert": "bandeau de la boutique",
+  "settings.cardSearch.arrangeAlert": "Position"
 }

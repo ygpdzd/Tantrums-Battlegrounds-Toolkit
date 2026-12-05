@@ -772,6 +772,7 @@ namespace HsbgCardLookup
             }
             _bgHud?.SetArrange(target);
             _bgMmr?.SetArrange(target);
+            try { _trackedShopAlert?.SetArranging(target == Ui.ArrangeTarget.TrackedShopAlert); } catch { }
             ReapplyFeatures();
 
             // A Done button on the overlay itself: clicking back into the settings window would take
@@ -795,6 +796,7 @@ namespace HsbgCardLookup
                 case Ui.ArrangeTarget.Boards: _config.OpponentBoardsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.SearchButton: _config.SearchButtonHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Bell: _config.BellHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.TrackedShopAlert: _config.TrackedShopAlertHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Odds: _config.FightOddsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Effects:
                     _config.EffectHud1 = new HudPlacement(); _config.EffectHud2 = new HudPlacement(); _config.EffectHud3 = new HudPlacement();

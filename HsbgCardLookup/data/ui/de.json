@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "Verfolgen per Mitteltaste an.",
   "settings.cardSearch.trackOnMiddleClickOff": "Verfolgen per Mitteltaste aus.",
   "trackedShop.middleAdded": "{0} wird verfolgt",
-  "trackedShop.middleRemoved": "{0} nicht mehr verfolgt"
+  "trackedShop.middleRemoved": "{0} nicht mehr verfolgt",
+  "arrange.target.trackedShopAlert": "Laden-Warnleiste",
+  "settings.cardSearch.arrangeAlert": "Position"
 }

@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "เปิดการติดตามด้วยคลิกกลาง",
   "settings.cardSearch.trackOnMiddleClickOff": "ปิดการติดตามด้วยคลิกกลาง",
   "trackedShop.middleAdded": "กำลังติดตาม {0}",
-  "trackedShop.middleRemoved": "ยกเลิกการติดตาม {0}"
+  "trackedShop.middleRemoved": "ยกเลิกการติดตาม {0}",
+  "arrange.target.trackedShopAlert": "แถบแจ้งเตือนร้านค้า",
+  "settings.cardSearch.arrangeAlert": "ตำแหน่ง"
 }

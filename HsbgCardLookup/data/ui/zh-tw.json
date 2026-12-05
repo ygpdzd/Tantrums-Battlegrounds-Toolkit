@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "中鍵追蹤已開啟。",
   "settings.cardSearch.trackOnMiddleClickOff": "中鍵追蹤已關閉。",
   "trackedShop.middleAdded": "已追蹤 {0}",
-  "trackedShop.middleRemoved": "已取消追蹤 {0}"
+  "trackedShop.middleRemoved": "已取消追蹤 {0}",
+  "arrange.target.trackedShopAlert": "商店提示條",
+  "settings.cardSearch.arrangeAlert": "調整位置"
 }

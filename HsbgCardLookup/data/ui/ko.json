@@ -665,5 +665,7 @@
   "settings.cardSearch.trackOnMiddleClickOn": "휠 클릭 추적 켜짐.",
   "settings.cardSearch.trackOnMiddleClickOff": "휠 클릭 추적 꺼짐.",
   "trackedShop.middleAdded": "{0} 추적 중",
-  "trackedShop.middleRemoved": "{0} 추적 해제"
+  "trackedShop.middleRemoved": "{0} 추적 해제",
+  "arrange.target.trackedShopAlert": "상점 알림",
+  "settings.cardSearch.arrangeAlert": "위치"
 }

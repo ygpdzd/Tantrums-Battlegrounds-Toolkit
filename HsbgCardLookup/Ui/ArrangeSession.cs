@@ -10,6 +10,7 @@
         Boards,
         SearchButton,
         Bell,
+        TrackedShopAlert,
         Effects,
         Odds,
         EffectPin       // one counter's own place: ArrangeSession.Counter names it
@@ -65,6 +66,7 @@
         public static bool AllowsDarkGifts => !IsActive;
         public static bool AllowsSearchButton => !IsActive || Active == ArrangeTarget.SearchButton;
         public static bool AllowsBell => !IsActive || Active == ArrangeTarget.Bell;
+        public static bool AllowsTrackedShopAlert => !IsActive || Active == ArrangeTarget.TrackedShopAlert;
 
         // ── One rule for every arrange (owner, 2026-11-29) ─────────────────────────────────────
         // Whatever is arranged, the whole interface is drawn as in a match: every switched-on box, live
