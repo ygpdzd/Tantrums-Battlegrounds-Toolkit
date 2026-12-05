@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using HsbgCardLookup.Config;
+using HsbgCardLookup.Data;
 using HsbgCardLookup.Host;
 using HsbgCardLookup.Localization;
 using HsbgCardLookup.Search;
@@ -18,10 +20,17 @@ namespace HsbgCardLookup.Ui
     /// search on it. It lives on the overlay canvas (so a click passes through everywhere else) and
     /// never takes the focus from the game.
     ///
+    /// It is also the trinket-pick prompt (<see cref="ShowOffer"/>), and there it can be PINNED: the
+    /// strip folds into a small icon (the trinket glyph and how many are on offer) and stays on the
+    /// screen until the pick is made — the Timewarp box's closed marker, in miniature. Clicking the
+    /// icon unfolds the names, clicking the strip's head folds it back. A transient alert that comes
+    /// and goes while an icon is pinned puts the icon back when it has faded.
+    ///
     /// Placement: by default top-centre. The user can move it from Settings → Card Search ("Arrange")
     /// — <see cref="PillArrange"/> drags it and saves the spot in <see cref="PluginConfig.TrackedShopAlertHud"/>.
-    /// While that arrange session runs the strip is forced on screen with a sample card so there is
-    /// something to drag even outside a match.
+    /// While that arrange session runs the strip is forced on screen with a sample built from the
+    /// player's own tracked cards (or a card from the current pool when none is tracked), placed below
+    /// the arrange banner so it is never covered by it, and the fact is written to the log.
     /// </summary>
     public sealed class TrackedShopAlert
     {
@@ -30,7 +39,9 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush GoldBrush = Frozen(Color.FromRgb(0xE8, 0xC1, 0x6A));
 
         private readonly PluginConfig _config;
+        private readonly CardStore _store;          // the arrange sample's cards
         private readonly Action<BgCard> _open;
+        private readonly Action<string> _log;
         private readonly PillArrange _arrange;
         private Border _host;
         private bool _attached;
@@ -39,10 +50,18 @@ namespace HsbgCardLookup.Ui
         private bool _arranging;
         private bool _demo;                 // showing the sample card during an arrange
 
-        public TrackedShopAlert(PluginConfig config, Action<BgCard> open)
+        // A pinned offer (the trinket pick): the strip folds into an icon and is kept until the pick
+        // is made. _offerOpen = the names are unfolded right now.
+        private IReadOnlyList<BgCard> _offer;
+        private string _offerTitle;
+        private bool _offerPinned, _offerOpen;
+
+        public TrackedShopAlert(PluginConfig config, CardStore store, Action<BgCard> open, Action<string> log = null)
         {
             _config = config;
+            _store = store;
             _open = open;
+            _log = log;
             _arrange = new PillArrange(config, () => _config.TrackedShopAlertHud ?? (_config.TrackedShopAlertHud = new HudPlacement()), Layout);
         }
 
@@ -66,17 +85,18 @@ namespace HsbgCardLookup.Ui
             if (sig != _lastSig)
             {
                 _lastSig = sig;
-                _host.Child = Build(cards);
-                _host.Width = double.NaN; _host.Height = double.NaN;   // let it re-measure the new content
-                Layout();
+                SetContent(Build(cards, null, "★", false));
             }
 
             Reveal(HoldSeconds);
         }
 
-        /// <summary>A batch of trinkets on offer appeared (UI thread): the same strip, titled for the
-        /// pick. Its own switch, so the shop alert can be off while this one is on.</summary>
-        public void ShowOffer(IReadOnlyList<BgCard> cards, string titleKey)
+        /// <summary>
+        /// The trinkets on offer (UI thread). With <paramref name="pin"/> the prompt is the small icon
+        /// that stays until <see cref="HideOffer"/>; without it, the named strip that fades away — the
+        /// old behaviour. Its own switch, so the shop alert can be off while this one is on.
+        /// </summary>
+        public void ShowOffer(IReadOnlyList<BgCard> cards, string titleKey, bool pin)
         {
             if (cards == null || cards.Count == 0) return;
             var canvas = HostServices.Overlay?.Canvas;
@@ -84,21 +104,72 @@ namespace HsbgCardLookup.Ui
             if (!_config.AlertTrinketOffer && !_arranging) return;
 
             var d = HostServices.Overlay?.Dispatcher ?? canvas.Dispatcher;
-            if (d != null && !d.CheckAccess()) { d.BeginInvoke(new Action(() => ShowOffer(cards, titleKey))); return; }
+            if (d != null && !d.CheckAccess()) { d.BeginInvoke(new Action(() => ShowOffer(cards, titleKey, pin))); return; }
 
             EnsureAttached(canvas);
             _demo = false;
 
-            var sig = "offer|" + string.Join("|", cards);
-            if (sig != _lastSig)
-            {
-                _lastSig = sig;
-                _host.Child = Build(cards, Strings.T(titleKey), "◈");
-                _host.Width = double.NaN; _host.Height = double.NaN;   // let it re-measure the new content
-                Layout();
-            }
+            bool fresh = _offer == null || !SameCards(_offer, cards);
+            _offer = cards;
+            _offerTitle = Strings.T(titleKey);
+            _offerPinned = pin;
+            if (!pin) _offerOpen = true;            // no icon to unfold from
+            else if (fresh) _offerOpen = false;     // a new pick starts folded
 
-            Reveal(HoldSeconds);
+            DrawOffer();
+            Reveal(pin ? 0 : HoldSeconds);
+        }
+
+        /// <summary>The pick is over (the trinkets left the offer area): take the icon away. UI thread.</summary>
+        public void HideOffer()
+        {
+            if (_offer == null) return;
+            var d = HostServices.Overlay?.Dispatcher;
+            if (d != null && !d.CheckAccess()) { d.BeginInvoke(new Action(HideOffer)); return; }
+            _offer = null;
+            _offerOpen = false;
+            _lastSig = null;
+            if (_demo || _host == null) return;
+            _host.BeginAnimation(UIElement.OpacityProperty, null);
+            _host.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>Fold or unfold a pinned offer (the icon's click, the strip head's click). UI thread.</summary>
+        public void SetOfferOpen(bool open)
+        {
+            if (_offer == null || !_offerPinned || _offerOpen == open) return;
+            var d = HostServices.Overlay?.Dispatcher;
+            if (d != null && !d.CheckAccess()) { d.BeginInvoke(new Action(() => SetOfferOpen(open))); return; }
+            _offerOpen = open;
+            _lastSig = null;
+            DrawOffer();
+            Reveal(0);
+        }
+
+        private static bool SameCards(IReadOnlyList<BgCard> a, IReadOnlyList<BgCard> b)
+        {
+            if (a == null || b == null || a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++) if (a[i]?.Id != b[i]?.Id) return false;
+            return true;
+        }
+
+        // The pinned offer as it should be now: the folded icon, or the strip.
+        private void DrawOffer()
+        {
+            if (_offer == null || _host == null) return;
+            bool fold = _offerPinned && !_offerOpen;
+            string sig = "offer|" + fold + "|" + _offerTitle + "|" + string.Join("|", _offer);
+            if (sig == _lastSig) return;
+            _lastSig = sig;
+            SetContent(fold ? BuildIcon(_offer.Count) : Build(_offer, _offerTitle, "◈", _offerPinned));
+        }
+
+        private void SetContent(FrameworkElement content)
+        {
+            if (_host == null) return;
+            _host.Child = content;
+            _host.Width = double.NaN; _host.Height = double.NaN;   // let it re-measure the new content
+            Layout();
         }
 
         private void EnsureAttached(Canvas canvas)
@@ -119,35 +190,52 @@ namespace HsbgCardLookup.Ui
         private void Reveal(double seconds)
         {
             if (_host == null) return;
+            _host.BeginAnimation(UIElement.OpacityProperty, null);
             _host.Visibility = Visibility.Visible;
             _host.Opacity = 1;
-            _host.BeginAnimation(UIElement.OpacityProperty, null);
-            // During an arrange the strip stays up (no fade) so there is always something to drag.
-            if (_arranging) return;
+            // A pinned offer, and anything during an arrange, stays up: no fade at all.
+            if (_arranging || seconds <= 0) return;
             var fade = new DoubleAnimation(1, 0, new Duration(TimeSpan.FromSeconds(seconds)))
             {
                 BeginTime = TimeSpan.FromSeconds(1.5)
             };
-            fade.Completed += (s, e) => { if (_host != null && !_arranging) _host.Visibility = Visibility.Collapsed; };
+            fade.Completed += (s, e) =>
+            {
+                if (_host == null) return;
+                if (_arranging) return;
+                _host.Visibility = Visibility.Collapsed;
+                RestoreOffer();     // a transient alert must not take a pinned icon with it
+            };
             _host.BeginAnimation(UIElement.OpacityProperty, fade);
         }
 
+        // Brings a pinned offer back after something transient covered it.
+        private void RestoreOffer()
+        {
+            if (_offer == null || !_offerPinned || _demo) return;
+            _lastSig = null;
+            DrawOffer();
+            Reveal(0);
+        }
+
+        private bool Held => _arranging || (_offer != null && _offerPinned);
+
         private void OnHold(object s, MouseEventArgs e)
         {
-            if (_host == null || _arranging) return;
+            if (_host == null || Held) return;
             _host.BeginAnimation(UIElement.OpacityProperty, null);
             _host.Opacity = 1;
         }
 
         private void OnResume(object s, MouseEventArgs e)
         {
-            if (_host == null || !_host.IsVisible || _arranging) return;
+            if (_host == null || !_host.IsVisible || Held) return;
             var fade = new DoubleAnimation(1, 0, new Duration(TimeSpan.FromSeconds(2)));
             fade.Completed += (o, a) => { if (_host != null && !_arranging) _host.Visibility = Visibility.Collapsed; };
             _host.BeginAnimation(UIElement.OpacityProperty, fade);
         }
 
-        private FrameworkElement Build(IReadOnlyList<BgCard> cards, string title = null, string glyph = "★")
+        private FrameworkElement Build(IReadOnlyList<BgCard> cards, string title, string glyph, bool collapsible)
         {
             double s = Scale();
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -166,6 +254,25 @@ namespace HsbgCardLookup.Ui
                 Margin = new Thickness(0, 0, 12 * s, 0)
             };
             row.Children.Add(titleBlock);
+
+            // A pinned strip folds back into the icon when its head is clicked.
+            if (collapsible)
+            {
+                var head = new Border
+                {
+                    Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center,
+                    Child = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }
+                };
+                var headRow = (StackPanel)head.Child;
+                row.Children.Remove(star);
+                row.Children.Remove(titleBlock);
+                headRow.Children.Add(star);
+                headRow.Children.Add(titleBlock);
+                row.Children.Insert(0, head);
+                titleBlock.Margin = new Thickness(0, 0, 12 * s, 0);
+                Tip.Set(head, Strings.T("trackedShop.fold"));
+                head.MouseLeftButtonUp += (e, a) => { a.Handled = true; SetOfferOpen(false); };
+            }
 
             int shown = 0;
             foreach (var card in cards)
@@ -202,6 +309,29 @@ namespace HsbgCardLookup.Ui
             return Wrap(row, s);
         }
 
+        // The folded form: the trinket glyph and how many are on offer, small enough to leave alone.
+        private FrameworkElement BuildIcon(int count)
+        {
+            double s = Scale();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new TextBlock
+            {
+                Text = "◈", Foreground = GoldBrush, FontSize = 17 * s, FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7 * s, 0)
+            });
+            row.Children.Add(new TextBlock
+            {
+                Text = count.ToString(), Foreground = UiKit.TextPrimary, FontSize = 15 * s,
+                FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+            });
+            var pill = Wrap(row, s);
+            pill.Padding = new Thickness(9 * s, 3 * s, 11 * s, 3 * s);
+            pill.Cursor = Cursors.Hand;
+            Tip.Set(pill, Strings.T("trinketOffer.unfold"));
+            pill.MouseLeftButtonUp += (e, a) => { if (_arranging) return; a.Handled = true; SetOfferOpen(true); };
+            return pill;
+        }
+
         private static Border Wrap(UIElement row, double s) => new Border
         {
             Child = row, Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
@@ -215,8 +345,15 @@ namespace HsbgCardLookup.Ui
             if (canvas == null || _host == null) return;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
-            _host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double w = _host.DesiredSize.Width, h = _host.DesiredSize.Height;
+            // Measure the CONTENT, never the host: every Layout runs before the first Reveal, and a
+            // Collapsed element measures to nothing — which used to leave the host at a NaN place
+            // (drawn in the canvas' top-left corner, where nobody looked for it). The host is a bare
+            // Border around that content, so the two sizes are the same.
+            var content = _host.Child as FrameworkElement;
+            if (content == null) return;
+            content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double w = content.DesiredSize.Width, h = content.DesiredSize.Height;
+            if (w <= 0 || h <= 0) return;
             // PillArrange.End reads Width/Height back to save the centre; a plain Border leaves them
             // NaN, so pin the measured size (it's re-measured on each rebuild).
             _host.Width = w; _host.Height = h;
@@ -227,6 +364,13 @@ namespace HsbgCardLookup.Ui
             {
                 var r = PillArrange.RectAt(p, cw, ch, w, h);
                 left = r.Left; top = r.Top;
+            }
+            else if (_arranging)
+            {
+                // Nothing saved yet: the sample goes where the arrange banner cannot sit on it, so
+                // the first session always has something to see and to drag.
+                top = ch * 0.30;
+                _log?.Invoke("alert: arrange sample placed at the default spot, below the banner");
             }
             Canvas.SetLeft(_host, Math.Max(0, left));
             Canvas.SetTop(_host, Math.Max(0, top));
@@ -254,9 +398,7 @@ namespace HsbgCardLookup.Ui
             EnsureAttached(canvas);
             _demo = false;
             _lastSig = null;
-            _host.Child = BuildFeedback(card, added);
-            _host.Width = double.NaN; _host.Height = double.NaN;
-            Layout();
+            SetContent(BuildFeedback(card, added));
             Reveal(2.8);
         }
 
@@ -285,54 +427,85 @@ namespace HsbgCardLookup.Ui
         public void SetArranging(bool on)
         {
             var canvas = HostServices.Overlay?.Canvas;
-            if (on && canvas == null) return;
+            if (on && canvas == null) { _log?.Invoke("alert: arrange requested with no overlay canvas"); return; }
             _arranging = on;
             if (on)
             {
                 EnsureAttached(canvas);
                 _demo = true;
                 _lastSig = null;
-                _host.Child = BuildDemo();
-                _host.Width = double.NaN; _host.Height = double.NaN;
-                Layout();
+                var sample = Sample();
+                // Built BEFORE it is shown, and shown before any placement: an exception in one of
+                // the two must never leave the session with nothing on screen to drag.
+                FrameworkElement view = null;
+                try { view = Build(sample, Strings.T("trackedShop.arrangeDemo"), "★", false); }
+                catch (Exception ex) { _log?.Invoke("alert: sample build failed: " + ex.Message); }
+                if (view != null) SetContent(view);
                 Reveal(0);
+                _log?.Invoke("alert: arrange sample shown with " + sample.Count + " card(s)");
             }
             else
             {
-                if (_demo && _host != null) _host.Visibility = Visibility.Collapsed;
+                if (_demo && _host != null)
+                {
+                    _host.BeginAnimation(UIElement.OpacityProperty, null);
+                    _host.Visibility = Visibility.Collapsed;
+                }
                 _demo = false;
+                _lastSig = null;
+                RestoreOffer();
+                _log?.Invoke("alert: arrange ended");
             }
             if (_attached) { _arrange.SetArranging(on); if (!on) _arrange.Hide(); }
             ArrangeSession.Fade(_host, on);
         }
 
-        private FrameworkElement BuildDemo()
+        // The cards the sample shows: the player's own tracked ones, so the sample looks like the
+        // thing it is arranging; a card from the current pool when none is tracked yet.
+        private List<BgCard> Sample()
         {
-            double s = Scale();
-            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(new TextBlock
+            var list = new List<BgCard>();
+            try
             {
-                Text = "★", Foreground = GoldBrush, FontSize = 18 * s, FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8 * s, 0)
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = Strings.T("trackedShop.arrangeDemo"), Foreground = UiKit.TextPrimary,
-                FontSize = 14 * s, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
-            });
-            return Wrap(row, s);
+                if (_config.TrackedCardIds != null && _store != null)
+                    foreach (int id in _config.TrackedCardIds)
+                    {
+                        BgCard c;
+                        if (_store.ById.TryGetValue(id, out c) && c != null) { list.Add(c); if (list.Count >= 2) break; }
+                    }
+                if (list.Count == 0 && _store != null)
+                {
+                    var c = DemoCards.Minion(_store, new DemoCards.Want(null, 4, "Deathrattle"), null)
+                            ?? _store.Current.FirstOrDefault(x => x != null && x.CardType == "minion");
+                    if (c != null) list.Add(c);
+                }
+            }
+            catch { }
+            return list;
         }
 
         public void OnSettingsChanged()
         {
-            if (!_config.AlertTrackedInShop && _host != null && !_arranging) _host.Visibility = Visibility.Collapsed;
+            if (!_config.AlertTrackedInShop && !_arranging && _offer == null && _host != null) _host.Visibility = Visibility.Collapsed;
+            if (_offer != null && _offerPinned != _config.TrinketOfferPin)
+            {
+                _offerPinned = _config.TrinketOfferPin;
+                if (!_offerPinned) _offerOpen = true;
+                _lastSig = null;
+                DrawOffer();
+            }
             _lastSig = null;
         }
 
         public void OnLanguageChanged()
         {
             _lastSig = null;
-            if (_arranging && _host != null) { _host.Child = BuildDemo(); _host.Width = double.NaN; _host.Height = double.NaN; Layout(); }
+            if (_arranging && _host != null)
+            {
+                var sample = Sample();
+                SetContent(Build(sample, Strings.T("trackedShop.arrangeDemo"), "★", false));
+            }
+            else if (_offer != null) DrawOffer();
         }
 
         public void CloseAll()
@@ -342,7 +515,7 @@ namespace HsbgCardLookup.Ui
                 var d = HostServices.Overlay?.Dispatcher;
                 Action close = () =>
                 {
-                    _arranging = false; _demo = false;
+                    _arranging = false; _demo = false; _offer = null;
                     var canvas = HostServices.Overlay?.Canvas;
                     if (canvas != null && _attached)
                     {

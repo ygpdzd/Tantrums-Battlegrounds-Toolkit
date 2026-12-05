@@ -81,6 +81,10 @@ namespace HsbgCardLookup.Config
         // greater rounds). The permanent boxes above already show what the player holds; this is the
         // "it is time to choose" prompt. On by default — it only shows while a pick is on screen.
         public bool AlertTrinketOffer { get; set; } = true;
+        // Keep that prompt as a small icon (the trinket glyph and how many are on offer) instead of a
+        // strip that fades after a few seconds: the icon stays until the pick is made, and a click
+        // unfolds the names — the closed Timewarp marker's behaviour. On by default (owner's call).
+        public bool TrinketOfferPin { get; set; } = true;
         public HudPlacement LesserTrinketHud { get; set; } = new HudPlacement();
         public HudPlacement GreaterTrinketHud { get; set; } = new HudPlacement();
         // Boxes 3 and 4: transforms and anomalies can leave a player holding more than the usual pair,
@@ -329,8 +333,10 @@ namespace HsbgCardLookup.Config
         // way the Timewarp box opens on the turn before a Timewarp. On by default: the marker alone
         // asks the player to remember that a Dark Gift is waiting.
         public bool DarkGiftAutoOpen { get; set; } = true;
-        // Keep the panel up whenever it has something to say, instead of shrinking to the "?" marker.
-        // It stays out of the way while the three gifts are being picked (the panel would cover them).
+        // Persistent display, the way the Timewarp box does it: the panel is a big list, so "always
+        // there" means its small icon — the “?” above the Dark Discovery button — never goes away.
+        // The panel opens itself once when the gifts unlock, and after that it is the player's click
+        // that opens and closes it; it never reopens over the board on its own. Off by default.
         public bool DarkGiftAlwaysOpen { get; set; } = false;
 
         // The match recap (0.7.0–0.8.1) is gone: a saved <ShowMatchRecap>, <RecapAutoDismiss>,

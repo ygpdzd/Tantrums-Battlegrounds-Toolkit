@@ -251,7 +251,36 @@ namespace Toolkit.Standalone
             }
             catch { return null; }
         }
-        public string HostLanguage() => null;   // no host language: Language = "" falls back to the default
+        /// <summary>
+        /// "Follow the host" (<c>Language = ""</c>) means this PC's language here: a portable copy
+        /// has no HDT to copy, and an English default on a Chinese Windows was a surprise for every
+        /// user who did not open the language page. The code returned is the GAME's own code
+        /// ("zhCN"), which is what <see cref="HsbgCardLookup.Localization.Locales.WebFromHdt"/> reads.
+        /// Unknown or unsupported → null → English, as before.
+        /// </summary>
+        public string HostLanguage() => OsGameLocale();
+
+        private static string OsGameLocale()
+        {
+            try
+            {
+                string tag = System.Globalization.CultureInfo.CurrentUICulture.Name;   // "zh-CN", "pt-BR"
+                if (string.IsNullOrEmpty(tag)) return null;
+                foreach (var l in HsbgCardLookup.Localization.Locales.All)
+                    if (l.Game != null && string.Equals(l.Tag, tag, StringComparison.OrdinalIgnoreCase)) return l.Game;
+                // Windows says zh-Hans / zh-Hant, zh-HK, zh-SG… for Chinese; the game knows two.
+                if (tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                    return tag.IndexOf("TW", StringComparison.OrdinalIgnoreCase) >= 0
+                        || tag.IndexOf("HK", StringComparison.OrdinalIgnoreCase) >= 0
+                        || tag.IndexOf("Hant", StringComparison.OrdinalIgnoreCase) >= 0 ? "zhTW" : "zhCN";
+                // Any other tag whose language part matches a supported one (es-AR, pt-PT, en-GB…).
+                string root = tag.Split('-')[0];
+                foreach (var l in HsbgCardLookup.Localization.Locales.All)
+                    if (l.Game != null && l.Tag.StartsWith(root + "-", StringComparison.OrdinalIgnoreCase)) return l.Game;
+            }
+            catch { }
+            return null;
+        }
         public bool? StartWithWindows
         {
             get { return Shared.StartsWithWindows; }

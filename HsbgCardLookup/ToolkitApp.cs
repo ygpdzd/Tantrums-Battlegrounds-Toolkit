@@ -164,12 +164,14 @@ namespace HsbgCardLookup
                 NoteCardsNeeded();
                 _overlayLarge.ShowCard(c);
             }));
-            _trackedShopAlert = new Ui.TrackedShopAlert(_config, openTracked);
+            _trackedShopAlert = new Ui.TrackedShopAlert(_config, _store, openTracked, Log);
             _trackedShop = new Game.TrackedShopWatcher(_store, _config, _tracked, Log);
             _trackedShop.Found += cards => _trackedShopAlert?.Show(cards);
-            // The trinket pick: name what is on offer, on the same strip.
+            // The trinket pick: name what is on offer, on the same strip — or, pinned, as a small
+            // icon that stays until the pick is made (the Timewarp marker's behaviour).
             _trinketOffer = new Game.TrinketOfferWatcher(_store, _config, Log);
-            _trinketOffer.Found += cards => _trackedShopAlert?.ShowOffer(cards, "trinketOffer.alert");
+            _trinketOffer.Found += cards => _trackedShopAlert?.ShowOffer(new List<Search.BgCard>(cards), "trinketOffer.alert", _config.TrinketOfferPin);
+            _trinketOffer.Gone += () => _trackedShopAlert?.HideOffer();
             // Middle-click a card wherever it sits in the game → track/untrack, with a brief on-screen confirmation.
             _middleClick = new Game.MiddleClickTracker(_config, _store, _tracked, _ui,
                 (card, added) => _trackedShopAlert?.ShowFeedback(card, added), Log);
@@ -761,6 +763,7 @@ namespace HsbgCardLookup
             _oddsBox?.OnSettingsChanged();
             _searchButton?.OnSettingsChanged(); // in-game search button on/off
             _bell?.OnSettingsChanged();         // stands down during an arrange session
+            _trackedShopAlert?.OnSettingsChanged();   // the shop alert, and the pinned trinket icon
         }
 
         // Enter/leave arrange mode for ONE feature. Everything else on the canvas stands down for the

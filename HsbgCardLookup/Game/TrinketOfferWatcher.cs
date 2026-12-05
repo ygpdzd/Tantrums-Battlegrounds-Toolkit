@@ -33,9 +33,15 @@ namespace HsbgCardLookup.Game
         private DateTime _nextScan;
         private int _turn = -1;
         private string _lastSaid;
+        private bool _present;      // last scan found trinkets on offer
 
         /// <summary>Trinkets on offer appeared (UI thread). The list is reused each call.</summary>
         public event Action<IReadOnlyList<BgCard>> Found;
+
+        /// <summary>The offer is over — the trinkets left the offer area because the pick was made
+        /// (or the match ended). Raised once, on this thread, after <see cref="Found"/>. This is what
+        /// takes a pinned icon down.</summary>
+        public event Action Gone;
 
         public TrinketOfferWatcher(CardStore store, PluginConfig config, Action<string> log)
         {
@@ -53,6 +59,9 @@ namespace HsbgCardLookup.Game
             _turn = -1;
             _nextScan = DateTime.UtcNow;
             _lastSaid = null;
+            bool was = _present;
+            _present = false;
+            if (was) { try { Gone?.Invoke(); } catch { } }   // a new match: take any pinned icon down
         }
 
         /// <summary>About every 100 ms, on the UI thread.</summary>
@@ -88,9 +97,9 @@ namespace HsbgCardLookup.Game
             try
             {
                 _hits.Clear();
+                bool any = false;      // an offer entity is on screen right now (seen or new)
                 foreach (var e in entities)
                 {
-                    if (_seen.Contains(e.Id)) continue;
                     if (e.GetTag(Tags.ZONE) == ZonePlay) continue;     // that one is held, not offered
                     int ctrl = e.GetTag(Tags.CONTROLLER);
                     if (ctrl != pid && ctrl != 0) continue;            // another player's pick
@@ -101,18 +110,29 @@ namespace HsbgCardLookup.Game
                     var card = _store.Lookup(StripGold(cid));
                     if (card == null || !string.Equals(card.CardType, "trinket", StringComparison.OrdinalIgnoreCase)) continue;
 
-                    _seen.Add(e.Id);
+                    any = true;
+                    if (!_seen.Add(e.Id)) continue;                    // already reported this turn
                     _hits.Add(card);
                 }
 
-                if (_hits.Count == 0) return;
-                string said = string.Join(", ", _hits.ConvertAll(c => c.DisplayName));
-                if (said != _lastSaid)
+                if (_hits.Count > 0)
                 {
-                    _lastSaid = said;
-                    try { _log?.Invoke("[trinket] on offer: " + said); } catch { }
+                    string said = string.Join(", ", _hits.ConvertAll(c => c.DisplayName));
+                    if (said != _lastSaid)
+                    {
+                        _lastSaid = said;
+                        try { _log?.Invoke("[trinket] on offer: " + said); } catch { }
+                    }
+                    Found?.Invoke(_hits);
                 }
-                Found?.Invoke(_hits);
+                else if (!any && _present)
+                {
+                    // The pick is over: the three are gone (one became ours, IN PLAY).
+                    _lastSaid = null;
+                    try { _log?.Invoke("[trinket] offer gone"); } catch { }
+                    Gone?.Invoke();
+                }
+                _present = any;
             }
             catch { }
         }

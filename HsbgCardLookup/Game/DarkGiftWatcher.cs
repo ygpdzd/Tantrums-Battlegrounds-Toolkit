@@ -148,13 +148,19 @@ namespace HsbgCardLookup.Game
 
                 if (!available) _open = false;
 
+                // "Always on" is about the ICON, the way the Timewarp box's closed marker works: the
+                // small “?” above the Dark Discovery button never goes away, and the panel opens on
+                // the player's click. The panel itself is never pinned open — it is a big list over
+                // the board, and staying there is what the player asked to be rid of.
+                bool markerVisible = available || (_config.DarkGiftAlwaysOpen && _buttonFound);
+
                 string mode = NormMode(_config.DarkGiftMode);
                 string sig = available
                     ? $"{_open}|{targetTurn}|{_locked}|{string.Join(",", _topTribes)}|{_tierMin}|{_tierMax}|{_lobbyTribes.Count}|{mode}"
                     : "hidden";
-                if (sig == _lastSig && _markerShown == available) return;
+                if (sig == _lastSig && _markerShown == markerVisible) return;
                 _lastSig = sig;
-                _markerShown = available;
+                _markerShown = markerVisible;
 
                 // The content is built whether or not the panel is open: the marker has to know
                 // whether clicking it would produce anything. It can't — minions-only mode draws
@@ -165,16 +171,15 @@ namespace HsbgCardLookup.Game
                 bool hasContent = content != null && !content.Suppress && content.Rows != null
                     && (content.Rows.Count > 0 || content.PoolCaption != null);
                 if (!hasContent) _open = false;   // next tick's signature differs → one extra rebuild, then stable
-                // "Open by itself" and "always up": the first time this match has something to say
-                // (turn 3, when the gifts unlock), and — with DarkGiftAlwaysOpen — every tick after,
-                // until the player picks. The pick closes the panel (it would cover the three gifts)
-                // and a short quiet window keeps it from reopening on top of them.
+                // "Open by itself": the first time this match has something to say (turn 3, when the
+                // gifts unlock). "Always on" gets that same first opening — a player who has never
+                // seen the panel should see what the icon stands for — and then it is only the
+                // marker that persists; the panel follows the player's clicks. The pick closes it
+                // (it would cover the three gifts) and a short quiet window keeps it from reopening
+                // on top of them.
+                bool autoOpen = _config.DarkGiftAutoOpen || _config.DarkGiftAlwaysOpen;
                 if (hasContent && DateTime.UtcNow < _suppressUntil) _open = false;
-                else if (hasContent)
-                {
-                    if (!_autoOpenedThisMatch && _config.DarkGiftAutoOpen) { _autoOpenedThisMatch = true; _open = true; }
-                    if (_config.DarkGiftAlwaysOpen) _open = true;
-                }
+                else if (hasContent && autoOpen && !_autoOpenedThisMatch) { _autoOpenedThisMatch = true; _open = true; }
                 bool show = _open && hasContent;
 
                 List<DarkGiftPanel.Row> rows = null;
@@ -194,7 +199,7 @@ namespace HsbgCardLookup.Game
                 _log?.Invoke("[DarkGifts] marker " + (!available ? "off" : hasContent ? "on" : "dimmed") + ", panel "
                     + (rows == null ? "hide" : $"show ({rows.Count} rows, \"{header}\")"));
 #endif
-                bool markerVisible = available, markerDim = !hasContent;
+                bool markerDim = !hasContent;
                 Marshal(() => ApplyUi(markerVisible, markerDim, rows, header, poolCaption, minions, poolTotal));
             }
             catch { /* OnUpdate must never throw */ }

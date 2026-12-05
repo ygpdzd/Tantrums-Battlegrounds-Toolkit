@@ -1425,6 +1425,20 @@ namespace HsbgCardLookup.Ui
                 TextWrapping = TextWrapping.Wrap
             });
 
+            // Below the strip switch it belongs to: the pin only changes the form that prompt takes.
+            stack.Children.Add(ToggleRow(Strings.T("settings.trinkets.pinOffer"), _config.TrinketOfferPin, v =>
+            {
+                _config.TrinketOfferPin = v;
+                _status.Text = v ? Strings.T("settings.trinkets.pinOfferOn") : Strings.T("settings.trinkets.pinOfferOff");
+                Changed();
+            }));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.trinkets.pinOfferHint"),
+                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            });
+
             ShowPage();
         }
 
@@ -1682,6 +1696,12 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.darkGifts.alwaysOnOn") : Strings.T("settings.darkGifts.alwaysOnOff");
                 Changed();
             }));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.darkGifts.alwaysOnHint"),
+                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
 
             stack.Children.Add(ModeRow("Both", Strings.T("settings.darkGifts.modeBoth"),
                 Strings.T("settings.darkGifts.modeBothDesc")));
@@ -2777,7 +2797,7 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.Boards: return _config.ShowOpponentBoards;
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
-                case ArrangeTarget.TrackedShopAlert: return _config.AlertTrackedInShop;
+                case ArrangeTarget.TrackedShopAlert: return true;   // the session forces its own sample up, switch or no switch
                 case ArrangeTarget.Odds: return _config.ShowFightOdds;
                 case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
                 case ArrangeTarget.EffectPin: return _config.ShowEffectsPanel && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
