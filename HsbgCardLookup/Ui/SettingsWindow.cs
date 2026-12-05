@@ -1408,6 +1408,16 @@ namespace HsbgCardLookup.Ui
 
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Trinkets, Strings.T("settings.trinkets.arrangeTitle")));
 
+            stack.Children.Add(Separator());
+
+            // Independent of the boxes above: the boxes show what is held, this says when a pick is up.
+            stack.Children.Add(ToggleRow(Strings.T("settings.trinkets.alertOffer"), _config.AlertTrinketOffer, v =>
+            {
+                _config.AlertTrinketOffer = v;
+                _status.Text = v ? Strings.T("settings.trinkets.alertOfferOn") : Strings.T("settings.trinkets.alertOfferOff");
+                Changed();
+            }));
+
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.trinkets.footer"),
@@ -1659,6 +1669,19 @@ namespace HsbgCardLookup.Ui
                 Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
+
+            stack.Children.Add(ToggleRow(Strings.T("settings.darkGifts.autoOpen"), _config.DarkGiftAutoOpen, v =>
+            {
+                _config.DarkGiftAutoOpen = v;
+                _status.Text = v ? Strings.T("settings.darkGifts.autoOpenOn") : Strings.T("settings.darkGifts.autoOpenOff");
+                Changed();
+            }));
+            stack.Children.Add(ToggleRow(Strings.T("settings.darkGifts.alwaysOn"), _config.DarkGiftAlwaysOpen, v =>
+            {
+                _config.DarkGiftAlwaysOpen = v;
+                _status.Text = v ? Strings.T("settings.darkGifts.alwaysOnOn") : Strings.T("settings.darkGifts.alwaysOnOff");
+                Changed();
+            }));
 
             stack.Children.Add(ModeRow("Both", Strings.T("settings.darkGifts.modeBoth"),
                 Strings.T("settings.darkGifts.modeBothDesc")));

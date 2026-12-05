@@ -78,6 +78,8 @@ namespace HsbgCardLookup.Game
         private volatile bool _ended;
         private volatile bool _startFlag;   // HDT's OnGameStart fired → reset for the new match
         private bool _wasBgMatch;
+        private bool _autoOpenedThisMatch;  // DarkGiftAutoOpen fired once for this match already
+        private DateTime _suppressUntil;    // "always open" stays away while the three gifts are being picked
         private static DarkGiftWatcher _current;
         private static bool _hooked;
 
@@ -163,6 +165,16 @@ namespace HsbgCardLookup.Game
                 bool hasContent = content != null && !content.Suppress && content.Rows != null
                     && (content.Rows.Count > 0 || content.PoolCaption != null);
                 if (!hasContent) _open = false;   // next tick's signature differs → one extra rebuild, then stable
+                // "Open by itself" and "always up": the first time this match has something to say
+                // (turn 3, when the gifts unlock), and — with DarkGiftAlwaysOpen — every tick after,
+                // until the player picks. The pick closes the panel (it would cover the three gifts)
+                // and a short quiet window keeps it from reopening on top of them.
+                if (hasContent && DateTime.UtcNow < _suppressUntil) _open = false;
+                else if (hasContent)
+                {
+                    if (!_autoOpenedThisMatch && _config.DarkGiftAutoOpen) { _autoOpenedThisMatch = true; _open = true; }
+                    if (_config.DarkGiftAlwaysOpen) _open = true;
+                }
                 bool show = _open && hasContent;
 
                 List<DarkGiftPanel.Row> rows = null;
@@ -260,7 +272,12 @@ namespace HsbgCardLookup.Game
                     // the panel gets out of the way (it would be covering them). EXHAUSTED flips on
                     // the press and clears next turn, so only its RISING edge counts; the uses
                     // countdown is the backup signal in case the two tags land in different frames.
-                    if ((exhausted && !_exhausted) || (_uses > 0 && uses >= 0 && uses < _uses)) _open = false;
+                    if ((exhausted && !_exhausted) || (_uses > 0 && uses >= 0 && uses < _uses))
+                    {
+                        _open = false;
+                        // The three gifts are on screen now: keep "always open" off them for a while.
+                        _suppressUntil = DateTime.UtcNow.AddSeconds(20);
+                    }
                     _exhausted = exhausted;
                     _uses = uses;
                     _tierMin = Tag(btn, Tags.TAG_SCRIPT_DATA_NUM_3);
@@ -751,6 +768,8 @@ namespace HsbgCardLookup.Game
             _lobbyTribes.Clear();
             _gifts = null;   // re-resolve next match (picks up background data refreshes)
             _lastSig = null; _open = false; _markerShown = false;
+            _autoOpenedThisMatch = false;
+            _suppressUntil = DateTime.MinValue;
         }
 
         // ── Foreground gating (mirrors BgMmr/BgHud) ─────────────────────────────────────────────────

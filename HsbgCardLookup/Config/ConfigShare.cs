@@ -54,11 +54,12 @@ namespace HsbgCardLookup.Config
             "BrowserKey", "GoldenKey", "FocusKey", "ShowDuos", "ShowSearchButton", "SearchButtonHud", "BellHud", "HideDraggedWithApp",
             "DragFromDetail", "DragFromGrid", "FloatingCardWidth",
             "ShowTrinkets", "ShowAnomaly", "LesserTrinketHud", "GreaterTrinketHud", "Trinket3Hud", "Trinket4Hud", "AnomalyHud",
+            "AlertTrinketOffer",
             "ShowOpponentMmr", "OpponentMmrMode", "OpponentNameMode", "OpponentNameType", "ShowMmrDeltas", "TavernTierMode",
             "ShowLastOpponent", "DimDeadPlayers", "OpponentTribeMode", "PortraitTextSize", "PortraitIconSize", "MmrPanelHud",
             "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
             "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud", "ShowFightOdds", "FightOddsHud", "FightOddsAutoOpen", "FightOddsBackTransparency", "FightOddsTransparency",
-            "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
+            "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount", "DarkGiftAutoOpen", "DarkGiftAlwaysOpen",
             "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpHud",
         };
 

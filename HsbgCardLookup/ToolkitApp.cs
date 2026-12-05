@@ -44,6 +44,7 @@ namespace HsbgCardLookup
         private Ui.TrackedCards _tracked;                     // pinned cards from the F3 search
         private Game.TrackedShopWatcher _trackedShop;         // alerts when a pinned card is in Bob's shop
         private Ui.TrackedShopAlert _trackedShopAlert;        // the in-game alert strip
+        private Game.TrinketOfferWatcher _trinketOffer;       // names the trinkets on offer at the pick
         private Game.MiddleClickTracker _middleClick;         // middle-click a card in-game to track it
         private Game.BgHud _bgHud;                               // always-on trinkets/anomaly HUD
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
@@ -166,6 +167,9 @@ namespace HsbgCardLookup
             _trackedShopAlert = new Ui.TrackedShopAlert(_config, openTracked);
             _trackedShop = new Game.TrackedShopWatcher(_store, _config, _tracked, Log);
             _trackedShop.Found += cards => _trackedShopAlert?.Show(cards);
+            // The trinket pick: name what is on offer, on the same strip.
+            _trinketOffer = new Game.TrinketOfferWatcher(_store, _config, Log);
+            _trinketOffer.Found += cards => _trackedShopAlert?.ShowOffer(cards, "trinketOffer.alert");
             // Middle-click a card wherever it sits in the game → track/untrack, with a brief on-screen confirmation.
             _middleClick = new Game.MiddleClickTracker(_config, _store, _tracked, _ui,
                 (card, added) => _trackedShopAlert?.ShowFeedback(card, added), Log);
@@ -306,6 +310,7 @@ namespace HsbgCardLookup
             _searchButton?.Poll(); // in-game 🔍 button by the card-list book (shows during a BG match)
             _bell?.Poll();         // the bell beside it
             _trackedShop?.Poll();  // pinned card in Bob's shop → in-game alert
+            _trinketOffer?.Poll(); // the trinkets on offer at the pick → in-game alert
             PollBackgroundUpdateCheck(); // re-attempt every 20 min so a long session isn't frozen at launch-time state
             _cardLanguage?.PollHdt();      // following the host's language setting: re-read it once a minute
             EnsureCardDataWhenInMatch();   // a match is on and the card language's data isn't here yet → fetch it

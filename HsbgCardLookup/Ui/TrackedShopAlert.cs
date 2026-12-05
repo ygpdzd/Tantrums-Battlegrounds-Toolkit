@@ -74,6 +74,33 @@ namespace HsbgCardLookup.Ui
             Reveal(HoldSeconds);
         }
 
+        /// <summary>A batch of trinkets on offer appeared (UI thread): the same strip, titled for the
+        /// pick. Its own switch, so the shop alert can be off while this one is on.</summary>
+        public void ShowOffer(IReadOnlyList<BgCard> cards, string titleKey)
+        {
+            if (cards == null || cards.Count == 0) return;
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return;
+            if (!_config.AlertTrinketOffer && !_arranging) return;
+
+            var d = HostServices.Overlay?.Dispatcher ?? canvas.Dispatcher;
+            if (d != null && !d.CheckAccess()) { d.BeginInvoke(new Action(() => ShowOffer(cards, titleKey))); return; }
+
+            EnsureAttached(canvas);
+            _demo = false;
+
+            var sig = "offer|" + string.Join("|", cards);
+            if (sig != _lastSig)
+            {
+                _lastSig = sig;
+                _host.Child = Build(cards, Strings.T(titleKey), "◈");
+                _host.Width = double.NaN; _host.Height = double.NaN;   // let it re-measure the new content
+                Layout();
+            }
+
+            Reveal(HoldSeconds);
+        }
+
         private void EnsureAttached(Canvas canvas)
         {
             if (_attached) return;
@@ -120,25 +147,25 @@ namespace HsbgCardLookup.Ui
             _host.BeginAnimation(UIElement.OpacityProperty, fade);
         }
 
-        private FrameworkElement Build(IReadOnlyList<BgCard> cards)
+        private FrameworkElement Build(IReadOnlyList<BgCard> cards, string title = null, string glyph = "★")
         {
             double s = Scale();
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
             var star = new TextBlock
             {
-                Text = "★", Foreground = GoldBrush, FontSize = 18 * s, FontWeight = FontWeights.Bold,
+                Text = glyph, Foreground = GoldBrush, FontSize = 18 * s, FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8 * s, 0)
             };
             row.Children.Add(star);
 
-            var title = new TextBlock
+            var titleBlock = new TextBlock
             {
-                Text = Strings.T("trackedShop.alert"), Foreground = UiKit.TextPrimary,
+                Text = title ?? Strings.T("trackedShop.alert"), Foreground = UiKit.TextPrimary,
                 FontSize = 14 * s, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 12 * s, 0)
             };
-            row.Children.Add(title);
+            row.Children.Add(titleBlock);
 
             int shown = 0;
             foreach (var card in cards)

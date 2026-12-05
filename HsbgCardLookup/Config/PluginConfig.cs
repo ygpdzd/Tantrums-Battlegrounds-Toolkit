@@ -77,6 +77,10 @@ namespace HsbgCardLookup.Config
         // show each as a floating card. Off by default (opt-in). Each slot's placement+size persists.
         public bool ShowTrinkets { get; set; } = false;
         public bool ShowAnomaly { get; set; } = false;
+        // An in-game strip naming the trinkets on offer when the pick comes round (the lesser and
+        // greater rounds). The permanent boxes above already show what the player holds; this is the
+        // "it is time to choose" prompt. On by default — it only shows while a pick is on screen.
+        public bool AlertTrinketOffer { get; set; } = true;
         public HudPlacement LesserTrinketHud { get; set; } = new HudPlacement();
         public HudPlacement GreaterTrinketHud { get; set; } = new HudPlacement();
         // Boxes 3 and 4: transforms and anomalies can leave a player holding more than the usual pair,
@@ -321,6 +325,13 @@ namespace HsbgCardLookup.Config
             set { _darkGiftPoolCount = value < 0 ? 0 : (value > MaxDarkGiftPool ? MaxDarkGiftPool : value); }
         }
         public HudPlacement DarkGiftHud { get; set; } = new HudPlacement();
+        // The panel opens by itself the first time this match's gifts become offerable (turn 3), the
+        // way the Timewarp box opens on the turn before a Timewarp. On by default: the marker alone
+        // asks the player to remember that a Dark Gift is waiting.
+        public bool DarkGiftAutoOpen { get; set; } = true;
+        // Keep the panel up whenever it has something to say, instead of shrinking to the "?" marker.
+        // It stays out of the way while the three gifts are being picked (the panel would cover them).
+        public bool DarkGiftAlwaysOpen { get; set; } = false;
 
         // The match recap (0.7.0–0.8.1) is gone: a saved <ShowMatchRecap>, <RecapAutoDismiss>,
         // <RecapHud>, <RecapSeason> or <RecapResetAt> in an older config.xml is ignored, and its
