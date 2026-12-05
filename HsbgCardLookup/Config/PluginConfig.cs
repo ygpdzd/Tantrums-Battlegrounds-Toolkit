@@ -21,6 +21,8 @@ namespace HsbgCardLookup.Config
         public string GoldenKey { get; set; } = "G";
         // Re-focus the search box; acts only when it isn't already focused.
         public string FocusKey { get; set; } = "S";
+        // Toggle tracking of the card selected in the search; acts only when the search box isn't focused.
+        public string TrackKey { get; set; } = "T";
         // Whether duos-only cards appear in results/browse.
         public bool ShowDuos { get; set; } = true;
         // The plugin's language — card names, text, art and the game's own words (tribes, keywords,
@@ -50,6 +52,17 @@ namespace HsbgCardLookup.Config
         // Last width (in DIPs) a floating card was scaled to, so the next dragged card matches it.
         // 0 = use the card's native size. Persisted for consistency across sessions.
         public double FloatingCardWidth { get; set; } = 0;
+
+        // Tracked cards ("watchlist"): ids of cards the player pinned in the F3 search, in the order
+        // they were added. They persist across sessions and show in a small draggable panel while a
+        // game is on. Ids are CardStore/BgCard.Id (int) — local to this data set, not Blizzard card ids.
+        public List<int> TrackedCardIds { get; set; } = new List<int>();
+        // Master switch for the tracked-cards panel. Off by default; tracking a first card still
+        // remembers the card, and turning this on shows whatever is tracked.
+        public bool ShowTrackedPanel { get; set; } = false;
+        // Where the panel sits (screen DIPs). (0,0) = first-run corner placement.
+        public double TrackedPanelLeft { get; set; } = 0;
+        public double TrackedPanelTop { get; set; } = 0;
         // Dev shortcut: use local public/ PNGs instead of the pack/CDN WebP. Off by default.
         public bool UseLocalDevArt { get; set; } = false;
         // Custom folder for the (large ~200MB) card-art cache. Empty = default (DataDir\art-cache).
@@ -312,6 +325,7 @@ namespace HsbgCardLookup.Config
         [XmlIgnore] public Key BrowserKeyParsed => Enum.TryParse(BrowserKey, out Key k) ? k : Key.F3;
         [XmlIgnore] public Key GoldenKeyParsed => Enum.TryParse(GoldenKey, out Key k) ? k : Key.G;
         [XmlIgnore] public Key FocusKeyParsed => Enum.TryParse(FocusKey, out Key k) ? k : Key.S;
+        [XmlIgnore] public Key TrackKeyParsed => Enum.TryParse(TrackKey, out Key k) ? k : Key.T;
 
         // Content hash (patch-independent) of the last loaded card snapshot — drives the data refresh.
         public string LastDataHash { get; set; } = "";
@@ -483,6 +497,10 @@ namespace HsbgCardLookup.Config
         /// anything already migrated) is left alone, type included, so this runs once.</summary>
         private void Migrate()
         {
+            // A config written before tracked cards existed has no <TrackedCardIds> element. The
+            // property initializer already gives a new instance one; the deserializer can still leave
+            // null when the element is present but empty, so guard it here as well.
+            if (TrackedCardIds == null) TrackedCardIds = new List<int>();
             if (string.IsNullOrEmpty(OpponentNameMode))
                 OpponentNameMode = ShowOpponentNames ? "Players" : "Heroes";
             if (string.IsNullOrEmpty(OpponentMmrMode))

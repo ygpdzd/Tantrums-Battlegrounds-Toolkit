@@ -33,6 +33,7 @@ namespace HsbgCardLookup.Ui
         private readonly CardLanguage _language;   // the game's words for the filter labels; may be null in a bare harness
         private readonly HotkeyManager _hotkey;
         private readonly FloatingCardManager _floating;
+        private readonly TrackedCards _tracked;  // the watchlist the detail pane's ★ button feeds
         private readonly Action _openSettings;   // opens the SettingsWindow (from the corner link)
         private readonly Action _checkForUpdates; // runs a manual update check (toolbar ⟳ icon)
         private readonly string _version;        // shown small in the footer corner
@@ -78,19 +79,22 @@ namespace HsbgCardLookup.Ui
         private Image _art;
         private Border _goldenBtn;
         private TextBlock _goldenLabel;
+        private Border _trackBtn;
+        private TextBlock _trackLabel;
         private TextBlock _relatedHeader;
         private UniformGrid _relatedPanel;
         private Popup _helpPopup;       // keybinds & tips, anchored to the detail toolbar's "?"
         private Border _helpAnchor;
 
         public OverlayLarge(CardStore store, PluginConfig config, CardLanguage language, HotkeyManager hotkey, FloatingCardManager floating,
-                            Action openSettings, Action checkForUpdates, string version) : base(880, 800)
+                            TrackedCards tracked, Action openSettings, Action checkForUpdates, string version) : base(880, 800)
         {
             _store = store;
             _config = config;
             _language = language;
             _hotkey = hotkey;
             _floating = floating;
+            _tracked = tracked;
             _openSettings = openSettings;
             _checkForUpdates = checkForUpdates;
             _version = version;
@@ -248,6 +252,7 @@ namespace HsbgCardLookup.Ui
             if (_gearBtn != null) Tip.Set(_gearBtn, Strings.T("overlay.settingsTooltip"));
             if (_refreshBtn != null) Tip.Set(_refreshBtn, Strings.T("overlay.checkUpdatesTooltip"));
             if (_helpAnchor != null) Tip.Set(_helpAnchor, Strings.T("overlay.helpTooltip"));
+            if (_trackBtn != null) Tip.Set(_trackBtn, Strings.F("overlay.track.tooltip", _config.TrackKey));
             Refresh();
         }
 
@@ -309,6 +314,29 @@ namespace HsbgCardLookup.Ui
             };
             _goldenBtn.MouseLeftButtonUp += (s, e) => ToggleGolden();
             stack.Children.Add(_goldenBtn);
+
+            // Track / untrack the selected card. Unlike the golden toggle this is available for every
+            // card type, and its state is the watchlist's config (so it survives a search or a restart).
+            _trackLabel = new TextBlock { Text = Strings.T("overlay.track.off"), FontSize = 14, Foreground = UiKit.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
+            _trackBtn = new Border
+            {
+                Margin = new Thickness(0, 8, 0, 0),
+                Padding = new Thickness(14, 6, 14, 6),
+                CornerRadius = new CornerRadius(18),
+                Background = UiKit.Br(UiKit.RowBg),
+                BorderBrush = UiKit.StrokeBrush,
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Visibility = Visibility.Collapsed,
+                Child = _trackLabel
+            };
+            Tip.Set(_trackBtn, Strings.F("overlay.track.tooltip", _config.TrackKey));
+            _trackBtn.MouseEnter += (s, e) => _trackBtn.BorderBrush = UiKit.AccentBrush;
+            _trackBtn.MouseLeave += (s, e) => _trackBtn.BorderBrush = _tracked != null && _tracked.IsTracked(_selected)
+                ? UiKit.AccentBrush : UiKit.StrokeBrush;
+            _trackBtn.MouseLeftButtonUp += (s, e) => ToggleTracked();
+            stack.Children.Add(_trackBtn);
 
             _relatedHeader = new TextBlock
             {
@@ -495,12 +523,14 @@ namespace HsbgCardLookup.Ui
             list.Children.Add(HelpRow(Strings.T("overlay.help.openFirst"), "Enter"));
             list.Children.Add(HelpRow(Strings.T("overlay.help.close"), "Esc"));
             list.Children.Add(HelpRow(Strings.T("overlay.help.toggleGolden"), _config.GoldenKey));
+            list.Children.Add(HelpRow(Strings.T("overlay.help.toggleTrack"), _config.TrackKey));
             list.Children.Add(HelpRow(Strings.T("overlay.help.focusSearch"), _config.FocusKey));
             list.Children.Add(HelpRow(Strings.T("overlay.help.openOnSite"), Strings.T("overlay.help.clickArt")));
 
             list.Children.Add(HelpHeader(Strings.T("overlay.help.tips")));
             list.Children.Add(HelpNote(Strings.T("overlay.help.tip.smart")));
             list.Children.Add(HelpNote(Strings.T("overlay.help.tip.drag")));
+            list.Children.Add(HelpNote(Strings.T("overlay.help.tip.track")));
             list.Children.Add(HelpNote(Strings.T("overlay.help.tip.settings")));
 
             return new Border
@@ -578,6 +608,14 @@ namespace HsbgCardLookup.Ui
             {
                 ToggleGolden();
                 e.Handled = true;
+                return;
+            }
+
+            // Track key (default T): pin/unpin the selected card to the watchlist panel. Any card type.
+            if (e.Key == _config.TrackKeyParsed && !searchFocused && _selected != null)
+            {
+                ToggleTracked();
+                e.Handled = true;
             }
         }
 
@@ -614,6 +652,20 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>Re-run the current query/browse (e.g. after the Show-Duos setting changes).</summary>
         public void RefreshPool() => Refresh();
+
+        /// <summary>Show a specific card — used when a tracked-card in the watchlist is clicked. Clears
+        /// the query and filters so the card is guaranteed to be in the results, then selects it.</summary>
+        public void ShowCard(BgCard card)
+        {
+            if (card == null) return;
+            _search.Text = "";
+            _type = _tribe = _spellSchool = _trinketTier = null;
+            _tier = null;
+            RebuildFilters();
+            Refresh();
+            Select(card);   // Refresh picks the first result; override it with the requested card
+            if (!IsVisible) Show();
+        }
 
         /// <summary>Show a dismissible banner at the top of the overlay (auto-update status). An
         /// error notice gets a red tint and, when <paramref name="url"/> is set, a clickable
@@ -836,6 +888,26 @@ namespace HsbgCardLookup.Ui
         private void UpdateBulb() => _bulbHost.Child = UiKit.BulbPath(_smart);
         private void ToggleGolden() { _golden = !_golden; RenderDetail(); }
 
+        // Pin/unpin the selected card. The manager persists the ids and reconciles the panel, so the
+        // button only needs to repaint afterwards.
+        private void ToggleTracked()
+        {
+            if (_tracked == null || _selected == null) return;
+            _tracked.Toggle(_selected);
+            PaintTrackButton();
+        }
+
+        private void PaintTrackButton()
+        {
+            if (_trackBtn == null) return;
+            bool tracked = _tracked != null && _tracked.IsTracked(_selected);
+            _trackBtn.Visibility = _selected != null ? Visibility.Visible : Visibility.Collapsed;
+            _trackLabel.Text = Strings.T(tracked ? "overlay.track.on" : "overlay.track.off");
+            _trackLabel.Foreground = tracked ? UiKit.AccentBrush : UiKit.TextSecondary;
+            _trackBtn.Background = UiKit.Br(tracked ? UiKit.PanelActive : UiKit.RowBg);
+            _trackBtn.BorderBrush = tracked ? UiKit.AccentBrush : UiKit.StrokeBrush;
+        }
+
         private void Refresh()
         {
             string q = _search.Text?.Trim() ?? "";
@@ -924,6 +996,7 @@ namespace HsbgCardLookup.Ui
         {
             _art.Source = null;
             _goldenBtn.Visibility = Visibility.Collapsed;
+            if (_trackBtn != null) _trackBtn.Visibility = Visibility.Collapsed;
             _relatedHeader.Visibility = Visibility.Collapsed;
             _relatedPanel.Children.Clear();
         }
@@ -973,6 +1046,8 @@ namespace HsbgCardLookup.Ui
             _relatedPanel.Columns = related.Count <= 2 ? 2 : 3;
             foreach (var r in related)
                 _relatedPanel.Children.Add(RelatedItem(r));
+
+            PaintTrackButton();
         }
 
         private UIElement RelatedItem(BgCard card)

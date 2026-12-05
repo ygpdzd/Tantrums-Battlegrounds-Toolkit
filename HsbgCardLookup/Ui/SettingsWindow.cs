@@ -1272,7 +1272,7 @@ namespace HsbgCardLookup.Ui
 
             if (!_indexing)
             {
-                Func<string> state = () => _config.BrowserKey + "|" + _config.DragFromDetail + "|" + _config.DragFromGrid + "|" + _config.HideDraggedWithApp;
+                Func<string> state = () => _config.BrowserKey + "|" + _config.TrackKey + "|" + _config.DragFromDetail + "|" + _config.DragFromGrid + "|" + _config.HideDraggedWithApp;
                 string shown = state();
                 var flow = new ContentControl { Content = SettingsDemos.SearchFlow(_config, _store), Focusable = false };
                 stack.Children.Add(flow);
@@ -1294,6 +1294,7 @@ namespace HsbgCardLookup.Ui
 
             stack.Children.Add(KeyRow("browser", Strings.T("settings.cardSearch.keyOpenOverlay")));
             stack.Children.Add(KeyRow("golden", Strings.T("settings.cardSearch.keyToggleGolden")));
+            stack.Children.Add(KeyRow("track", Strings.T("settings.cardSearch.keyToggleTrack")));
             stack.Children.Add(KeyRow("focus", Strings.T("settings.cardSearch.keyFocusSearch")));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.gameHeader")));
@@ -1314,6 +1315,13 @@ namespace HsbgCardLookup.Ui
             {
                 _config.ShowDuos = v;
                 _status.Text = v ? Strings.T("settings.cardSearch.showDuosOn") : Strings.T("settings.cardSearch.showDuosOff");
+                Changed();
+            }));
+
+            stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.showTrackedPanel"), _config.ShowTrackedPanel, v =>
+            {
+                _config.ShowTrackedPanel = v;
+                _status.Text = v ? Strings.T("settings.cardSearch.showTrackedPanelOn") : Strings.T("settings.cardSearch.showTrackedPanelOff");
                 Changed();
             }));
 
@@ -3038,6 +3046,7 @@ namespace HsbgCardLookup.Ui
             {
                 case "browser": return _config.BrowserKey;
                 case "golden": return _config.GoldenKey;
+                case "track": return _config.TrackKey;
                 case "focus": return _config.FocusKey;
                 default: return "";
             }
@@ -3049,6 +3058,7 @@ namespace HsbgCardLookup.Ui
             {
                 case "browser": _config.BrowserKey = v; break;
                 case "golden": _config.GoldenKey = v; break;
+                case "track": _config.TrackKey = v; break;
                 case "focus": _config.FocusKey = v; break;
             }
         }
@@ -3059,6 +3069,7 @@ namespace HsbgCardLookup.Ui
             {
                 case "browser": return Strings.T("settings.cardSearch.keyOpenOverlay");
                 case "golden": return Strings.T("settings.cardSearch.keyToggleGolden");
+                case "track": return Strings.T("settings.cardSearch.keyToggleTrack");
                 case "focus": return Strings.T("settings.cardSearch.keyFocusSearch");
                 default: return kind;
             }
