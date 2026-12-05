@@ -11,6 +11,9 @@ namespace HsbgCardLookup.Game
     public sealed class DarkGift
     {
         public string Name;      // English — the key the static metadata and the pool rules match on
+        /// <summary>The gift's own card from the store (its art is what the in-game marker shows).
+        /// Null for the static-table fallback, which has no cards behind it.</summary>
+        public Search.BgCard Card;
         public int MinTurn;
         public int? MaxTurn;     // null = no upper bound
         public string Text;      // effect (EN, from the dev post; site data may replace this later)
@@ -76,6 +79,7 @@ namespace HsbgCardLookup.Game
                     // The panel reads the card language (English when the site has no translation).
                     gift.DisplayName = c.DisplayName ?? c.Name;
                     gift.DisplayText = CleanText(c.DisplayText ?? c.Text);
+                    gift.Card = c;
                     outp.Add(gift);
                 }
                 // Sanity: only trust the data when the set looks complete (a partial rollout or a

@@ -80,6 +80,18 @@ namespace Toolkit.Standalone
                         alert.SetOfferOpen(true);
                         break;
                     case "feedback": alert.ShowFeedback(minions.FirstOrDefault(), true); break;
+                    case "marker":
+                        {
+                            // The Dark Gift marker wears a real gift's art — the same card the panel
+                            // lists first. Rendered away from the game to check that it lands, and
+                            // that the art is cut to the disc.
+                            var gift = store.All.FirstOrDefault(c => c.Categories != null && c.Categories.Contains("darkgift"));
+                            log.Add("gift: " + (gift == null ? "none" : gift.DisplayName));
+                            var marker = new DarkGiftMarker(s => log.Add(s));
+                            marker.SetCard(gift);
+                            marker.SetVisible(true);
+                            break;
+                        }
                 }
 
                 // Let the alert's animation/measure settle, then look at what ended up on the canvas.
@@ -101,6 +113,34 @@ namespace Toolkit.Standalone
                 var png = new PngBitmapEncoder();
                 png.Frames.Add(BitmapFrame.Create(shot));
                 using (var f = File.Create(outFile)) png.Save(f);
+
+                // Optional magnified crop, for looking at a 38px marker on a 1080p canvas:
+                //   --zoom <x> <y> <w> <h> <factor>
+                int zi = Array.IndexOf(args, "--zoom");
+                if (zi > 0 && zi + 5 < args.Length)
+                    try
+                    {
+                        double zx = double.Parse(args[zi + 1]), zy = double.Parse(args[zi + 2]);
+                        double zw = double.Parse(args[zi + 3]), zh = double.Parse(args[zi + 4]);
+                        double k = double.Parse(args[zi + 5]);
+                        var dv = new DrawingVisual();
+                        using (var dc = dv.RenderOpen())
+                            dc.DrawRectangle(
+                                new VisualBrush(canvas)
+                                {
+                                    Viewbox = new Rect(zx, zy, zw, zh), ViewboxUnits = BrushMappingMode.Absolute,
+                                    Stretch = Stretch.Fill
+                                },
+                                null, new Rect(0, 0, zw * k, zh * k));
+                        var zr = new RenderTargetBitmap((int)(zw * k), (int)(zh * k), 96, 96, PixelFormats.Pbgra32);
+                        zr.Render(dv);
+                        var zp = new PngBitmapEncoder();
+                        zp.Frames.Add(BitmapFrame.Create(zr));
+                        using (var f = File.Create(Path.Combine(Path.GetDirectoryName(outFile), Path.GetFileNameWithoutExtension(outFile) + "_zoom.png")))
+                            zp.Save(f);
+                        log.Add($"zoom: ({zx},{zy},{zw},{zh}) x{k}");
+                    }
+                    catch (Exception ex) { log.Add("zoom failed: " + ex.Message); }
                 return 0;
             }
             catch (Exception ex) { log.Add(ex.ToString()); return 1; }

@@ -352,6 +352,7 @@ namespace HsbgCardLookup.Ui
         {
             public string Name; public string Text; public string Note; public bool Current;
             public int Emph;   // 0 = normal, 1 = guaranteed-tribe relevant (green), 2 = unique enabler (purple)
+            public BgCard Card;   // the gift's own card — the marker outside uses its art as the icon
         }
 
         /// <summary>One guaranteed-tribe pool minion, rendered as its card art in the left column.

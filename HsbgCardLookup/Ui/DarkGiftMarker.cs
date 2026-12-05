@@ -8,6 +8,7 @@ using System.Windows.Threading;
 
 using HsbgCardLookup.Localization;
 using HsbgCardLookup.Host;
+using HsbgCardLookup.Search;
 
 namespace HsbgCardLookup.Ui
 {
@@ -56,6 +57,8 @@ namespace HsbgCardLookup.Ui
         private readonly Action<string> _log;
         private Border _root;
         private TextBlock _glyph;
+        private Image _art;
+        private BgCard _card;              // the gift whose art the marker wears (null → the "?" fallback)
         private bool _attached, _hover, _dim;
         private string _lastLayoutLog;
 
@@ -167,15 +170,25 @@ namespace HsbgCardLookup.Ui
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            _art = new Image
+            {
+                Stretch = Stretch.UniformToFill, Visibility = Visibility.Collapsed,
+                SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var face = new Grid();
+            face.Children.Add(_art);
+            face.Children.Add(_glyph);
 
             _root = new Border
             {
                 Background = new SolidColorBrush(FaceColor),
                 BorderBrush = new SolidColorBrush(RimColor),
-                Child = _glyph,
+                Child = face,
                 Cursor = Cursors.Hand
             };
             Tip.Set(_root, Tooltip(false));
+            _root.SizeChanged += (s, e) => ClipArt();   // the round face cuts the card art to a disc
             _root.MouseEnter += (s, e) => { _hover = true; ApplyColors(); };
             _root.MouseLeave += (s, e) => { _hover = false; ApplyColors(); };
             _root.MouseLeftButtonUp += (s, e) =>
@@ -186,6 +199,62 @@ namespace HsbgCardLookup.Ui
             };
 
             try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
+            LoadArt();
+        }
+
+        /// <summary>The gift whose art the marker shows — the panel's first offerable row, so the
+        /// button looks like the things it opens. Null keeps the "?" (no cards at hand: the static
+        /// fallback table, or art that has not arrived yet). Canvas thread.</summary>
+        public void SetCard(BgCard card)
+        {
+            if (ReferenceEquals(_card, card)) return;
+            _card = card;
+            if (_art != null) { _art.Source = null; _art.Visibility = Visibility.Collapsed; }
+            if (_glyph != null) _glyph.Visibility = Visibility.Visible;
+            if (_root != null) LoadArt();
+        }
+
+        // Memory → disk → CDN, the same order the card grids use; the "?" stands in until it lands.
+        private void LoadArt()
+        {
+            var card = _card;
+            if (card == null || _art == null) return;
+            const int decode = 128;
+            var sync = CardArt.GetSync(card, false, decode);
+            if (sync != null) { ShowArt(sync); return; }
+            var token = card;
+            System.Threading.Tasks.Task.Run(() => CardArt.LoadAsync(card, false, decode))
+                .ContinueWith(t =>
+                {
+                    var bmp = t.Result;
+                    if (bmp == null) return;
+                    try
+                    {
+                        _root.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (ReferenceEquals(_card, token)) ShowArt(bmp);
+                        }));
+                    }
+                    catch { }
+                }, System.Threading.Tasks.TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+
+        private void ShowArt(System.Windows.Media.Imaging.BitmapSource bmp)
+        {
+            if (_art == null || bmp == null) return;
+            _art.Source = bmp;
+            _art.Visibility = Visibility.Visible;
+            if (_glyph != null) _glyph.Visibility = Visibility.Collapsed;
+            ClipArt();
+        }
+
+        private void ClipArt()
+        {
+            if (_art == null || _root == null) return;
+            double w = _art.ActualWidth > 0 ? _art.ActualWidth : _art.Width;
+            double h = _art.ActualHeight > 0 ? _art.ActualHeight : _art.Height;
+            if (w <= 0 || h <= 0 || double.IsNaN(w) || double.IsNaN(h)) return;
+            _art.Clip = new EllipseGeometry(new Point(w / 2, h / 2), w / 2, h / 2);
         }
 
         private void ApplyColors()
@@ -215,8 +284,16 @@ namespace HsbgCardLookup.Ui
             double d = RefD * scale;
             _root.Width = _root.Height = d;
             _root.CornerRadius = new CornerRadius(d / 2);
-            _root.BorderThickness = new Thickness(Math.Max(1.0, 2.0 * scale));
+            double bt = Math.Max(1.0, 2.0 * scale);
+            _root.BorderThickness = new Thickness(bt);
             _glyph.FontSize = Math.Max(9, d * 0.56);
+            // The art fills the face inside the rim, cut to the same disc.
+            double inner = Math.Max(1, d - 2 * bt);
+            if (_art != null)
+            {
+                _art.Width = _art.Height = inner;
+                _art.Clip = new EllipseGeometry(new Point(inner / 2, inner / 2), inner / 2, inner / 2);
+            }
 
             double left = contentLeft + (RefCx / RefW) * contentW - d / 2;
             double top = contentTop + (RefCy / RefH) * contentH - d / 2;

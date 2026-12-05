@@ -85,7 +85,7 @@ namespace HsbgCardLookup.Ui
             if (sig != _lastSig)
             {
                 _lastSig = sig;
-                SetContent(Build(cards, null, "★", false));
+                SetContent(Build(cards, null, "★", false, null));
             }
 
             Reveal(HoldSeconds);
@@ -161,7 +161,8 @@ namespace HsbgCardLookup.Ui
             string sig = "offer|" + fold + "|" + _offerTitle + "|" + string.Join("|", _offer);
             if (sig == _lastSig) return;
             _lastSig = sig;
-            SetContent(fold ? BuildIcon(_offer.Count) : Build(_offer, _offerTitle, "◈", _offerPinned));
+            SetContent(fold ? BuildIcon(_offer)
+                : Build(_offer, _offerTitle, "◈", _offerPinned, _offer.Count > 0 ? _offer[0] : null));
         }
 
         private void SetContent(FrameworkElement content)
@@ -235,16 +236,14 @@ namespace HsbgCardLookup.Ui
             _host.BeginAnimation(UIElement.OpacityProperty, fade);
         }
 
-        private FrameworkElement Build(IReadOnlyList<BgCard> cards, string title, string glyph, bool collapsible)
+        private FrameworkElement Build(IReadOnlyList<BgCard> cards, string title, string glyph, bool collapsible, BgCard glyphCard)
         {
             double s = Scale();
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-            var star = new TextBlock
-            {
-                Text = glyph, Foreground = GoldBrush, FontSize = 18 * s, FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8 * s, 0)
-            };
+            // The head's badge: the trinket's OWN card art when there is one (the pick is about those
+            // two or three trinkets), the star/lozenge otherwise.
+            var star = GlyphNode(glyph, glyphCard, s);
             row.Children.Add(star);
 
             var titleBlock = new TextBlock
@@ -309,20 +308,17 @@ namespace HsbgCardLookup.Ui
             return Wrap(row, s);
         }
 
-        // The folded form: the trinket glyph and how many are on offer, small enough to leave alone.
-        private FrameworkElement BuildIcon(int count)
+        // The folded form: the trinket's own art (or the lozenge) and how many are on offer, small
+        // enough to leave alone.
+        private FrameworkElement BuildIcon(IReadOnlyList<BgCard> cards)
         {
             double s = Scale();
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(GlyphNode("◈", cards != null && cards.Count > 0 ? cards[0] : null, s, large: true));
             row.Children.Add(new TextBlock
             {
-                Text = "◈", Foreground = GoldBrush, FontSize = 17 * s, FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7 * s, 0)
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = count.ToString(), Foreground = UiKit.TextPrimary, FontSize = 15 * s,
-                FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+                Text = (cards == null ? 0 : cards.Count).ToString(), Foreground = UiKit.TextPrimary,
+                FontSize = 15 * s, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
             });
             var pill = Wrap(row, s);
             pill.Padding = new Thickness(9 * s, 3 * s, 11 * s, 3 * s);
@@ -330,6 +326,65 @@ namespace HsbgCardLookup.Ui
             Tip.Set(pill, Strings.T("trinketOffer.unfold"));
             pill.MouseLeftButtonUp += (e, a) => { if (_arranging) return; a.Handled = true; SetOfferOpen(true); };
             return pill;
+        }
+
+        // A card's own art in place of the glyph — a small rounded card, so the icon and the strip
+        // both read as "this trinket" rather than a symbol that means nothing in particular.
+        private FrameworkElement GlyphNode(string glyph, BgCard card, double s, bool large = false)
+        {
+            if (card == null) return new TextBlock
+            {
+                Text = glyph, Foreground = GoldBrush, FontSize = (large ? 17 : 18) * s, FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0)
+            };
+
+            double h = (large ? 26 : 24) * s, w = h, r = 5 * s;
+            var img = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill };
+            img.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+            LoadThumb(card, img);
+            return new Border
+            {
+                Width = w, Height = h, CornerRadius = new CornerRadius(r),
+                Background = PanelBg, ClipToBounds = true, Child = img,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0)
+            };
+        }
+
+        // The card's upper part only: at fingertip size the full card face is an unreadable smear of
+        // name and rules text, while the art and the cost badge are what make it recognisable.
+        private static void LoadThumb(BgCard card, Image img)
+        {
+            const int decode = 256;
+            Action<System.Windows.Media.Imaging.BitmapSource> set = bmp =>
+            {
+                if (bmp == null) return;
+                try
+                {
+                    // A square out of the card's upper half: the cost badge and the art, which is
+                    // what makes a trinket recognisable at fingertip size (the name and rules text
+                    // are unreadable there and only add noise).
+                    int bw = bmp.PixelWidth, bh = bmp.PixelHeight;
+                    int side = Math.Max(1, (int)Math.Min(bw, bh * 0.58));
+                    int sx = Math.Max(0, (bw - side) / 2), sy = Math.Max(0, (int)(bh * 0.05));
+                    img.Source = new System.Windows.Media.Imaging.CroppedBitmap(
+                        bmp, new Int32Rect(sx, sy, side, side));
+                }
+                catch { img.Source = bmp; }
+            };
+
+            var sync = CardArt.GetSync(card, false, decode);
+            if (sync != null) { set(sync); return; }
+            img.Tag = card;   // a recycled element must not take a late load for another card
+            var token = card;
+            System.Threading.Tasks.Task.Run(() => CardArt.LoadAsync(card, false, decode))
+                .ContinueWith(t =>
+                {
+                    var bmp = t.Result;
+                    if (bmp == null) return;
+                    try { img.Dispatcher.BeginInvoke(new Action(() => { if (ReferenceEquals(img.Tag, token)) set(bmp); })); }
+                    catch { }
+                }, System.Threading.Tasks.TaskContinuationOptions.OnlyOnRanToCompletion);
         }
 
         private static Border Wrap(UIElement row, double s) => new Border
@@ -438,7 +493,7 @@ namespace HsbgCardLookup.Ui
                 // Built BEFORE it is shown, and shown before any placement: an exception in one of
                 // the two must never leave the session with nothing on screen to drag.
                 FrameworkElement view = null;
-                try { view = Build(sample, Strings.T("trackedShop.arrangeDemo"), "★", false); }
+                try { view = Build(sample, Strings.T("trackedShop.arrangeDemo"), "★", false, null); }
                 catch (Exception ex) { _log?.Invoke("alert: sample build failed: " + ex.Message); }
                 if (view != null) SetContent(view);
                 Reveal(0);
@@ -503,7 +558,7 @@ namespace HsbgCardLookup.Ui
             if (_arranging && _host != null)
             {
                 var sample = Sample();
-                SetContent(Build(sample, Strings.T("trackedShop.arrangeDemo"), "★", false));
+                SetContent(Build(sample, Strings.T("trackedShop.arrangeDemo"), "★", false, null));
             }
             else if (_offer != null) DrawOffer();
         }

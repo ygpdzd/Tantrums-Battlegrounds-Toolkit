@@ -200,7 +200,8 @@ namespace HsbgCardLookup.Game
                     + (rows == null ? "hide" : $"show ({rows.Count} rows, \"{header}\")"));
 #endif
                 bool markerDim = !hasContent;
-                Marshal(() => ApplyUi(markerVisible, markerDim, rows, header, poolCaption, minions, poolTotal));
+                var iconCard = content != null ? content.IconCard : null;
+                Marshal(() => ApplyUi(markerVisible, markerDim, iconCard, rows, header, poolCaption, minions, poolTotal));
             }
             catch { /* OnUpdate must never throw */ }
         }
@@ -347,6 +348,10 @@ namespace HsbgCardLookup.Game
             public string Header, PoolCaption;
             public int PoolTotal;
             public bool Suppress;   // minions-only with no pool: the panel shows nothing at all
+            // The marker's icon: a real gift's art, so the small round button in-game looks like the
+            // thing it opens instead of a generic "?". Minions-only (no rows) falls back to the
+            // first gift still obtainable.
+            public Search.BgCard IconCard;
         }
 
         private PanelContent BuildContent(int targetTurn, string mode)
@@ -400,6 +405,13 @@ namespace HsbgCardLookup.Game
                 if (c.PoolCaption == null) { c.Rows = null; c.Suppress = true; }
                 else c.Rows = new List<DarkGiftPanel.Row>();
             }
+
+            // The marker's art: the row the panel lists first (offerable now, emphasized gifts first),
+            // else — minions-only, where there are no rows — the first gift still obtainable.
+            if (c.Rows != null && c.Rows.Count > 0) c.IconCard = c.Rows[0].Card;
+            if (c.IconCard == null)
+                foreach (var g in _gifts ?? DarkGifts.All)
+                    if (g.Card != null) { c.IconCard = g.Card; break; }
             return c;
         }
 
@@ -476,7 +488,7 @@ namespace HsbgCardLookup.Game
                 {
                     Name = gft.DisplayName, Text = gft.DisplayText,                  // the card language (English when the site has none)
                     Note = gft.Note == null ? null : Strings.T(gft.Note),            // the plugin language
-                    Current = cur, Emph = emph
+                    Current = cur, Emph = emph, Card = gft.Card
                 };
                 if (cur) current.Add(row);
                 else future.Add(new KeyValuePair<int, DarkGiftPanel.Row>(gft.MinTurn, row));
@@ -687,12 +699,15 @@ namespace HsbgCardLookup.Game
         }
 
         // ── Marker + panel (canvas thread) ──────────────────────────────────────────────────────────
-        private void ApplyUi(bool markerVisible, bool markerDim, List<DarkGiftPanel.Row> rows, string header,
+        private void ApplyUi(bool markerVisible, bool markerDim, BgCard iconCard, List<DarkGiftPanel.Row> rows, string header,
             string poolCaption, List<DarkGiftPanel.MinionArt> minions, int poolTotal)
         {
             try
             {
                 EnsureMarker();
+                // The marker wears a real gift's art (a "?" only when no card is at hand): it opens
+                // the gift list, so it should look like one of the gifts, not like a help button.
+                _marker.SetCard(iconCard);
                 // Hidden while the panel is up — the panel covers this spot, and a "?" sitting on top
                 // of the thing it opens looks like a blemish on it (user-reported). The panel's own ✕
                 // and the click-off take over as the way out.
