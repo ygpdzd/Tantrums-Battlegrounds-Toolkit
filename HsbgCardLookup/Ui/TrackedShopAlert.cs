@@ -276,6 +276,9 @@ namespace HsbgCardLookup.Ui
             int shown = 0;
             foreach (var card in cards)
             {
+                // The rows keep the WHOLE card at thumbnail size: the strip already names the card,
+                // and the full face is what the player recognises in the shop. Only the head badge
+                // and the folded pill are square icons (they stand for the pick, not for one row).
                 var img = new Image { Stretch = Stretch.Uniform, Width = 30 * s, Height = 42 * s };
                 ArtImage.SetDecode(img, 160);
                 ArtImage.SetCard(img, card);
@@ -338,16 +341,23 @@ namespace HsbgCardLookup.Ui
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0)
             };
 
-            double h = (large ? 26 : 24) * s, w = h, r = 5 * s;
-            var img = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill };
-            img.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+            var thumb = Thumb(card, (large ? 26 : 24) * s, 5 * s);
+            thumb.Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0);
+            return thumb;
+        }
+
+        // A card's art as a small square icon. One shape for the folded pill, the strip's head and
+        // its rows, so the whole prompt reads as a list of the same objects.
+        private FrameworkElement Thumb(BgCard card, double side, double radius)
+        {
+            var img = new Image { Width = side, Height = side, Stretch = Stretch.UniformToFill };
+            img.Clip = new RectangleGeometry(new Rect(0, 0, side, side), radius, radius);
             LoadThumb(card, img);
             return new Border
             {
-                Width = w, Height = h, CornerRadius = new CornerRadius(r),
+                Width = side, Height = side, CornerRadius = new CornerRadius(radius),
                 Background = PanelBg, ClipToBounds = true, Child = img,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0)
+                VerticalAlignment = VerticalAlignment.Center
             };
         }
 
@@ -365,8 +375,8 @@ namespace HsbgCardLookup.Ui
                     // what makes a trinket recognisable at fingertip size (the name and rules text
                     // are unreadable there and only add noise).
                     int bw = bmp.PixelWidth, bh = bmp.PixelHeight;
-                    int side = Math.Max(1, (int)Math.Min(bw, bh * 0.58));
-                    int sx = Math.Max(0, (bw - side) / 2), sy = Math.Max(0, (int)(bh * 0.05));
+                    int side = Math.Max(1, (int)Math.Min(bw, bh * 0.50));
+                    int sx = Math.Max(0, (bw - side) / 2), sy = Math.Max(0, (int)(bh * 0.035));
                     img.Source = new System.Windows.Media.Imaging.CroppedBitmap(
                         bmp, new Int32Rect(sx, sy, side, side));
                 }
