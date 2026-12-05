@@ -1,0 +1,648 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Controls.Primitives;
+using HsbgCardLookup.Config;
+using HsbgCardLookup.Data;
+using HsbgCardLookup.Game;
+using HsbgCardLookup.Host;
+using HsbgCardLookup.Localization;
+using HsbgCardLookup.Search;
+
+namespace HsbgCardLookup.Ui
+{
+    /// <summary>
+    /// The always-available lookup: a small round button on the overlay that opens a panel listing the
+    /// things a player wants to plan around BEFORE the game offers them — Dark Gifts, trinkets,
+    /// anomalies and the Timewarped Tavern's pool. Everything here is built from the card store, so it
+    /// answers with no match running and no game state read: the point is deciding early, and the
+    /// in-game watches (<see cref="Game.DarkGiftWatcher"/>, <see cref="Game.TrinketOfferWatcher"/>)
+    /// only ever speak once the offer is actually on screen.
+    ///
+    /// The button is always on the canvas (one switch: <see cref="PluginConfig.ShowCodex"/>) and folds
+    /// back into itself when the panel is closed, so it costs one 42px disc of screen. Its place is
+    /// draggable through <see cref="PillArrange"/> and remembered in <see cref="PluginConfig.CodexHud"/>.
+    ///
+    /// Lists are paged rather than scrolled: the overlay can't take a tilt-wheel reliably, and 393
+    /// trinkets as live WPF elements would cost far more than the 40 rows a page builds.
+    /// </summary>
+    public sealed class CodexPanel
+    {
+        private const double RefW = 436, RefH = 492;   // expanded, at 1080p
+        private const double FoldD = 42;               // the folded disc
+        private const int PageSize = 11;   // what the list viewport holds; the overlay can't scroll reliably
+
+        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
+        private static readonly Brush RowBg = Frozen(UiKit.RowBg);
+        private static readonly Brush RowHover = Frozen(UiKit.RowBgHover);
+        private static readonly Brush GoldBrush = Frozen(UiKit.Accent);
+
+        private readonly CardStore _store;
+        private readonly PluginConfig _config;
+        private readonly Action<BgCard> _open;
+        private readonly Action<string> _log;
+        private readonly PillArrange _arrange;
+
+        private Border _host;
+        private Canvas _canvas;
+        private bool _attached;
+        private bool _expanded;
+        private bool _arranging;
+        private int _tab;          // 0 gifts, 1 trinkets, 2 anomalies, 3 timewarp
+        private int _page;
+        private StackPanel _list;
+        private TextBlock _pager;
+        private readonly List<Border> _tabs = new List<Border>();
+        private readonly List<Entry> _entries = new List<Entry>();
+
+        /// <summary>One row of a list: a section header (when <see cref="Section"/> is set) or a card.</summary>
+        private sealed class Entry
+        {
+            public string Section;
+            public BgCard Card;
+            public string Right;
+            // For rows without a card of their own: the Dark Gifts all share one illustration, so a
+            // thumbnail there would be the same red gem 43 times — the unlock turn is the useful badge.
+            public string Name;
+            public string Badge;
+            public string TipText;
+        }
+
+        public CodexPanel(CardStore store, PluginConfig config, Action<BgCard> open, Action<string> log = null)
+        {
+            _store = store;
+            _config = config;
+            _open = open;
+            _log = log;
+            _arrange = new PillArrange(config, () => _config.CodexHud ?? (_config.CodexHud = new HudPlacement()), Layout);
+        }
+
+        /// <summary>Per-tick (canvas thread): the button is always there while the switch is on, so this
+        /// only attaches it the first time and follows the arrange session's dimming.</summary>
+        public void Poll()
+        {
+            if (!_config.ShowCodex && !_arranging)
+            {
+                if (_host != null && _host.Visibility == Visibility.Visible) Hide();
+                return;
+            }
+            if (_host == null || _host.Visibility != Visibility.Visible) Show();
+            bool act = ArrangeSession.IsActive;
+            if (act != _ctxApplied) { _ctxApplied = act; SetContext(act); }
+            // Someone is arranging another feature: this panel folds so it is not in the way.
+            if (act && !_arranging && _expanded) { _expanded = false; SetContent(); Layout(); }
+        }
+
+        private bool _ctxApplied;
+
+        /// <summary>Put the button on the canvas (canvas thread).</summary>
+        public void Show()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return;
+            if (!_config.ShowCodex && !_arranging) { Hide(); return; }
+            if (!_attached) EnsureAttached(canvas);
+            _host.Visibility = Visibility.Visible;
+            Layout();
+        }
+
+        /// <summary>Take the button (and the panel) away (canvas thread).</summary>
+        public void Hide()
+        {
+            if (_host != null)
+            {
+                _host.Visibility = Visibility.Collapsed;
+                // Fold the content too: otherwise the next Show would bring the panel back up.
+                if (_expanded) { _expanded = false; SetContent(); }
+            }
+            else _expanded = false;
+        }
+
+        /// <summary>Open/close the panel — the button's own click (canvas thread).</summary>
+        public void Toggle()
+        {
+            _expanded = !_expanded;
+            if (_expanded) { _page = 0; Collect(); }
+            SetContent();
+            Layout();
+            _log?.Invoke("codex: " + (_expanded ? "open on tab " + _tab : "folded"));
+        }
+
+        /// <summary>Show one of the four lists (0 gifts, 1 trinkets, 2 anomalies, 3 timewarp). Canvas thread.</summary>
+        public void OpenTab(int tab)
+        {
+            _tab = tab;
+            _expanded = true;
+            _page = 0;
+            Collect();
+            SetContent();
+            Layout();
+        }
+
+        /// <summary>The arrange session for this button started/ended (UI thread).</summary>
+        public void SetArranging(bool on)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (on && canvas == null) { _log?.Invoke("codex: arrange requested with no overlay canvas"); return; }
+            _arranging = on;
+            if (on)
+            {
+                if (!_attached) EnsureAttached(canvas);
+                _expanded = true;
+                _page = 0;
+                Collect();
+                SetContent();
+                _host.Visibility = Visibility.Visible;
+                Layout();
+                _log?.Invoke("codex: arrange sample shown");
+            }
+            else
+            {
+                if (_expanded) { _expanded = false; SetContent(); Layout(); }
+            }
+            if (_attached) { _arrange.SetArranging(on); if (!on) _arrange.Hide(); }
+            ArrangeSession.Fade(_host, on);
+        }
+
+        public void SetContext(bool on)
+        {
+            if (_host == null) return;
+            _host.Opacity = on ? ArrangeSession.ContextOpacity : 1;
+        }
+
+        public void OnSettingsChanged()
+        {
+            if (!_config.ShowCodex) Hide();
+            else { Show(); }
+        }
+
+        public void OnLanguageChanged()
+        {
+            if (_expanded) Collect();
+            SetContent();
+            Layout();
+        }
+
+        public void CloseAll()
+        {
+            try
+            {
+                var canvas = HostServices.Overlay?.Canvas;
+                if (canvas != null && _attached)
+                {
+                    _arrange.Detach(canvas);
+                    if (_sizeHandler != null) canvas.SizeChanged -= _sizeHandler;
+                    if (_host != null) canvas.Children.Remove(_host);
+                }
+            }
+            catch { }
+            _host = null; _attached = false; _expanded = false; _sizeHandler = null;
+        }
+
+        // ── Structure ───────────────────────────────────────────────────────────────────────────
+
+        private SizeChangedEventHandler _sizeHandler;
+
+        private void EnsureAttached(Canvas canvas)
+        {
+            _canvas = canvas;
+            _host = new Border { Visibility = Visibility.Collapsed, SnapsToDevicePixels = true };
+            Panel.SetZIndex(_host, 26);   // above the alert strip, below drag handles
+            canvas.Children.Add(_host);
+            try { HostServices.Overlay?.SetHitTestVisible(_host); } catch { }
+            _sizeHandler = (s, e) => { if (_host != null && _host.Visibility == Visibility.Visible) Layout(); };
+            canvas.SizeChanged += _sizeHandler;
+            _arrange.Attach(canvas, _host);
+            _attached = true;
+            SetContent();
+        }
+
+        private void SetContent()
+        {
+            if (_host == null) return;
+            _list = null; _pager = null; _tabs.Clear();
+            _host.Child = _expanded ? BuildExpanded() : BuildCollapsed();
+            _host.Width = double.NaN; _host.Height = double.NaN;   // let it re-measure the new content
+            RenderPage();
+        }
+
+        private FrameworkElement BuildCollapsed()
+        {
+            double s = Scale(), d = FoldD * s;
+            var glyph = new TextBlock
+            {
+                Text = "☰", Foreground = GoldBrush, FontSize = 17 * s, FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+            var b = new Border
+            {
+                Width = d, Height = d, CornerRadius = new CornerRadius(d / 2),
+                Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
+                Child = glyph, Cursor = Cursors.Hand,
+                Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.7 }
+            };
+            Tip.Set(b, Strings.T("codex.open"));
+            b.MouseLeftButtonUp += (s2, e) => { e.Handled = true; Toggle(); };
+            return b;
+        }
+
+        private FrameworkElement BuildExpanded()
+        {
+            double s = Scale();
+
+            var title = new TextBlock
+            {
+                Text = Strings.T("codex.title"), Foreground = UiKit.TextPrimary, FontSize = 15 * s,
+                FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center
+            };
+            var hint = new TextBlock
+            {
+                Text = Strings.T("codex.hint"), Foreground = UiKit.TextMuted, FontSize = 10.5 * s,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8 * s, 0, 0, 0)
+            };
+            var close = new Border
+            {
+                Width = 20 * s, Height = 20 * s, CornerRadius = new CornerRadius(4 * s), Cursor = Cursors.Hand,
+                Background = Brushes.Transparent,
+                Child = new TextBlock
+                {
+                    Text = "✕", Foreground = UiKit.TextMuted, FontSize = 12 * s,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            Tip.Set(close, Strings.T("codex.fold"));
+            close.MouseLeftButtonUp += (a, b) => { b.Handled = true; Toggle(); };
+
+            var headText = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            headText.Children.Add(title);
+            headText.Children.Add(hint);
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.Children.Add(headText);
+            Grid.SetColumn(close, 1);
+            head.Children.Add(close);
+
+            // The four things worth looking up before the game offers them.
+            var tabRow = new UniformGrid { Rows = 1, Columns = 4, Margin = new Thickness(0, 8 * s, 0, 6 * s) };
+            string[] keys = { "codex.tab.gifts", "codex.tab.trinkets", "codex.tab.anomalies", "codex.tab.timewarp" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                int index = i;
+                var t = new Border
+                {
+                    CornerRadius = new CornerRadius(6 * s), Padding = new Thickness(0, 5 * s, 0, 5 * s),
+                    Margin = new Thickness(i == 0 ? 0 : 3 * s, 0, i == keys.Length - 1 ? 0 : 3 * s, 0),
+                    Cursor = Cursors.Hand,
+                    Child = new TextBlock
+                    {
+                        Text = Strings.T(keys[i]), FontSize = 11.5 * s, HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    }
+                };
+                t.MouseLeftButtonUp += (a, b) =>
+                {
+                    b.Handled = true;
+                    if (_tab == index) return;
+                    OpenTab(index);   // rebuilds the content, which re-creates the tabs and their state
+                };
+                _tabs.Add(t);
+                tabRow.Children.Add(t);
+            }
+
+            _list = new StackPanel();
+            var host = new Border
+            {
+                Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10 * s), Padding = new Thickness(10 * s, 8 * s, 10 * s, 8 * s),
+                Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.75 }
+            };
+            var scroll = new ScrollViewer
+            {
+                Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                MaxHeight = (RefH - 132) * s,
+                Width = (RefW - 22) * s   // a StackPanel sizes to its widest child: pin the list column
+            };
+
+            // Pager: the lists can be long (393 trinkets), and a page is 40 rows of real elements.
+            _pager = new TextBlock
+            {
+                Foreground = UiKit.TextMuted, FontSize = 10.5 * s, VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            var prev = PageButton("‹", s, -1);
+            var next = PageButton("›", s, +1);
+            var pager = new Grid { Margin = new Thickness(0, 6 * s, 0, 0) };
+            pager.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            pager.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            pager.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(_pager, 1);
+            pager.Children.Add(prev);
+            pager.Children.Add(_pager);
+            pager.Children.Add(next);
+            Grid.SetColumn(next, 2);
+
+            var stack = new StackPanel();
+            stack.Children.Add(head);
+            stack.Children.Add(tabRow);
+            stack.Children.Add(scroll);
+            stack.Children.Add(pager);
+            host.Child = stack;
+
+            RefreshTabs();
+            return host;
+        }
+
+        private FrameworkElement PageButton(string glyph, double s, int step)
+        {
+            var b = new Border
+            {
+                Width = 26 * s, Height = 22 * s, CornerRadius = new CornerRadius(5 * s), Cursor = Cursors.Hand,
+                Background = Frozen(UiKit.RowBg),
+                Child = new TextBlock
+                {
+                    Text = glyph, Foreground = UiKit.TextSecondary, FontSize = 13 * s,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            b.MouseLeftButtonUp += (a, e) =>
+            {
+                e.Handled = true;
+                int pages = PageCount();
+                int p = _page + step;
+                if (p < 0 || p >= pages || p == _page) return;
+                _page = p;
+                RenderPage();
+            };
+            return b;
+        }
+
+        // ── Lists ───────────────────────────────────────────────────────────────────────────────
+
+        /// <summary>Build the current tab's rows (data only — the UI is one page of them).</summary>
+        private void Collect()
+        {
+            _entries.Clear();
+            try
+            {
+                switch (_tab)
+                {
+                    case 0: CollectGifts(); break;
+                    case 1: CollectTrinkets(); break;
+                    case 2: CollectAnomalies(); break;
+                    default: CollectTimewarp(); break;
+                }
+            }
+            catch (Exception ex) { _log?.Invoke("codex: collect failed: " + ex.Message); }
+        }
+
+        // Every Dark Gift with the turn window it can be offered in: what a player plans around at
+        // turn 1, long before the button exists.
+        private void CollectGifts()
+        {
+            var gifts = DarkGifts.Resolve(_store);
+            _entries.Add(new Entry { Section = Strings.T("codex.section.gifts") });
+            foreach (var g in gifts.OrderBy(g => g.MinTurn).ThenBy(g => g.DisplayName, SearchEngine.NameComparer))
+                _entries.Add(new Entry
+                {
+                    Name = g.DisplayName,
+                    Badge = "T" + g.MinTurn,
+                    Right = TurnWindow(g) == "T" + g.MinTurn ? null : TurnWindow(g),
+                    TipText = g.DisplayText
+                });
+        }
+
+        private static string TurnWindow(DarkGift g)
+        {
+            string min = "T" + g.MinTurn;
+            return g.MaxTurn.HasValue ? min + "–T" + g.MaxTurn.Value : min + "+";
+        }
+
+        private void CollectTrinkets()
+        {
+            var all = _store.All.Where(c => c != null && string.Equals(c.CardType, "trinket", StringComparison.OrdinalIgnoreCase)).ToList();
+            var lesser = all.Where(c => !IsGreater(c)).OrderBy(c => c.ManaCost ?? 0).ThenBy(c => c.DisplayName, SearchEngine.NameComparer).ToList();
+            var greater = all.Where(IsGreater).OrderBy(c => c.ManaCost ?? 0).ThenBy(c => c.DisplayName, SearchEngine.NameComparer).ToList();
+            if (lesser.Count > 0)
+            {
+                _entries.Add(new Entry { Section = Strings.T("codex.section.lesser") });
+                foreach (var c in lesser) _entries.Add(new Entry { Card = c });
+            }
+            if (greater.Count > 0)
+            {
+                _entries.Add(new Entry { Section = Strings.T("codex.section.greater") });
+                foreach (var c in greater) _entries.Add(new Entry { Card = c });
+            }
+        }
+
+        private static bool IsGreater(BgCard c) =>
+            c != null && string.Equals(c.TrinketTier, "greater", StringComparison.OrdinalIgnoreCase);
+
+        // Trinkets carry no price in the data (the game charges a flat rate per round), so the rows
+        // show none; Timewarp prices are Chronum, which is just the number.
+        private static string CostText(int cost) => cost > 0 ? cost.ToString() : null;
+
+        private void CollectAnomalies()
+        {
+            var all = _store.All
+                .Where(c => c != null && string.Equals(c.CardType, "anomaly", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(c => c.DisplayName, SearchEngine.NameComparer).ToList();
+            _entries.Add(new Entry { Section = Strings.T("codex.section.anomalies") });
+            foreach (var c in all) _entries.Add(new Entry { Card = c });
+        }
+
+        // The Timewarped Tavern's pool for this season, worked out from the card data alone (a sample
+        // lobby): what a player wants to know is which cards can turn up and what they cost.
+        private void CollectTimewarp()
+        {
+            TimewarpPool minor, major;
+            try { Game.TimewarpWatcher.SamplePools(_store, out minor, out major); }
+            catch (Exception ex) { _log?.Invoke("codex: timewarp pools failed: " + ex.Message); return; }
+
+            foreach (var pair in new[] { new { Pool = minor, Key = "codex.section.minor" }, new { Pool = major, Key = "codex.section.major" } })
+            {
+                var pool = pair.Pool;
+                if (pool == null) continue;
+                var cards = new List<TimewarpCard>();
+                foreach (var g in pool.Main) cards.AddRange(g.Cards);
+                foreach (var g in pool.Types) cards.AddRange(g.Cards);
+                cards.AddRange(pool.AnyLobby);
+                cards.AddRange(pool.Spells);
+                // Hero powers are a whole category of their own; list them after the tavern's minions.
+                var seen = new HashSet<int>();
+                var ordered = cards.Where(c => c != null && c.Card != null && seen.Add(c.Card.Id))
+                    .OrderBy(c => c.Cost).ThenBy(c => c.Card.DisplayName, SearchEngine.NameComparer).ToList();
+                if (ordered.Count == 0) continue;
+                _entries.Add(new Entry { Section = Strings.T(pair.Key) });
+                foreach (var c in ordered) _entries.Add(new Entry { Card = c.Card, Right = CostText(c.Cost) });
+                var powers = pool.HeroPowers.Where(c => c != null && c.Card != null && seen.Add(c.Card.Id)).ToList();
+                if (powers.Count > 0)
+                {
+                    _entries.Add(new Entry { Section = Strings.T("codex.section.powers") });
+                    foreach (var c in powers) _entries.Add(new Entry { Card = c.Card });
+                }
+            }
+        }
+
+        private int PageCount()
+        {
+            int n = (_entries.Count + PageSize - 1) / PageSize;
+            return n < 1 ? 1 : n;
+        }
+
+        private void RenderPage()
+        {
+            if (_list == null) return;
+            _list.Children.Clear();
+            double s = Scale();
+            int start = _page * PageSize;
+            for (int i = start; i < _entries.Count && i < start + PageSize; i++)
+            {
+                var e = _entries[i];
+                _list.Children.Add(e.Section != null ? SectionHeader(e.Section, s) : Row(e, s));
+            }
+            if (_entries.Count == 0)
+                _list.Children.Add(new TextBlock
+                {
+                    Text = Strings.T("codex.empty"), Foreground = UiKit.TextMuted, FontSize = 11.5 * s,
+                    Margin = new Thickness(2 * s, 6 * s, 0, 6 * s)
+                });
+            if (_pager != null) _pager.Text = Strings.F("codex.page", _page + 1, PageCount());
+        }
+
+        private FrameworkElement SectionHeader(string text, double s) => new TextBlock
+        {
+            Text = text, Foreground = GoldBrush, FontSize = 11 * s, FontWeight = FontWeights.Bold,
+            Margin = new Thickness(2 * s, _list.Children.Count == 0 ? 0 : 8 * s, 0, 4 * s)
+        };
+
+        private FrameworkElement Row(Entry e, double s)
+        {
+            var card = e.Card;
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            FrameworkElement lead = CardThumb.Make(card, 22 * s, 4 * s, Frozen(UiKit.FieldBg));
+            if (lead == null && !string.IsNullOrEmpty(e.Badge))
+                lead = new Border
+                {
+                    Width = 26 * s, Height = 22 * s, CornerRadius = new CornerRadius(4 * s),
+                    Background = Frozen(UiKit.FieldBg), BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
+                    Child = new TextBlock
+                    {
+                        Text = e.Badge, Foreground = GoldBrush, FontSize = 9.5 * s,
+                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                    }
+                };
+            if (lead != null)
+            {
+                lead.Margin = new Thickness(0, 0, 7 * s, 0);
+                grid.Children.Add(lead);
+            }
+            var name = new TextBlock
+            {
+                Text = !string.IsNullOrEmpty(e.Name) ? e.Name : card != null ? card.DisplayName : "",
+                Foreground = UiKit.TextPrimary, FontSize = 12.5 * s,
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(name, 1);
+            grid.Children.Add(name);
+            if (!string.IsNullOrEmpty(e.Right) && card != null)
+            {
+                var right = new TextBlock
+                {
+                    Text = e.Right, Foreground = UiKit.TextMuted, FontSize = 10.5 * s,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6 * s, 0, 2 * s, 0)
+                };
+                Grid.SetColumn(right, 2);
+                grid.Children.Add(right);
+            }
+
+            var row = new Border
+            {
+                Child = grid, Background = RowBg, CornerRadius = new CornerRadius(6 * s),
+                Padding = new Thickness(5 * s, 4 * s, 6 * s, 4 * s), Margin = new Thickness(0, 0, 0, 3 * s),
+                Cursor = card != null ? Cursors.Hand : Cursors.Arrow
+            };
+            var tip = e.TipText ?? card?.DisplayText;
+            if (!string.IsNullOrEmpty(tip)) Tip.Set(row, tip);
+            if (card != null)
+            {
+                row.MouseEnter += (a, b) => row.Background = RowHover;
+                row.MouseLeave += (a, b) => row.Background = RowBg;
+                var captured = card;
+                row.MouseLeftButtonUp += (a, b) =>
+                {
+                    b.Handled = true;
+                    try { _open?.Invoke(captured); } catch { }
+                };
+            }
+            return row;
+        }
+
+        private void RefreshTabs()
+        {
+            for (int i = 0; i < _tabs.Count; i++)
+            {
+                bool on = i == _tab;
+                _tabs[i].Background = on ? Frozen(UiKit.PanelActive) : Brushes.Transparent;
+                _tabs[i].BorderBrush = on ? GoldBrush : UiKit.StrokeBrush;
+                _tabs[i].BorderThickness = new Thickness(1);
+                var text = _tabs[i].Child as TextBlock;
+                if (text != null)
+                {
+                    text.Foreground = on ? GoldBrush : UiKit.TextSecondary;
+                    text.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
+                }
+            }
+        }
+
+        // ── Placement ───────────────────────────────────────────────────────────────────────────
+
+        private void Layout()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || _host == null) return;
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0) return;
+
+            // Measure the CONTENT: the host is Collapsed until its first Reveal, and a collapsed
+            // element measures to nothing (that is how the tracked-shop strip once ended up at NaN).
+            var content = _host.Child as FrameworkElement;
+            if (content == null) return;
+            content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double w = content.DesiredSize.Width, h = content.DesiredSize.Height;
+            if (w <= 0 || h <= 0) return;
+            _host.Width = w; _host.Height = h;
+
+            // Default: the right edge, well below the Dark Gift marker, clear of the shop row.
+            double left = cw - w - 24, top = ch * 0.12;
+            var p = _config.CodexHud;
+            if (PillArrange.Placed(p))
+            {
+                var r = PillArrange.RectAt(p, cw, ch, w, h);
+                left = r.Left; top = r.Top;
+            }
+            Canvas.SetLeft(_host, Math.Max(0, left));
+            Canvas.SetTop(_host, Math.Max(0, top));
+            _arrange.PlaceHandle(left, top, w);
+        }
+
+        private static double Scale()
+        {
+            var rect = HostServices.Overlay?.HearthstoneRect();
+            double h = rect.HasValue && rect.Value.Height > 0 ? rect.Value.Height : 1080;
+            return Math.Max(0.7, Math.Min(1.8, h / 1080.0));
+        }
+
+        private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    }
+}

@@ -80,6 +80,22 @@ namespace Toolkit.Standalone
                         alert.SetOfferOpen(true);
                         break;
                     case "feedback": alert.ShowFeedback(minions.FirstOrDefault(), true); break;
+                    case "codex-fold":
+                        {
+                            var codex = new CodexPanel(store, config, c => log.Add("open: " + c.DisplayName), s2 => log.Add(s2));
+                            codex.Show();
+                            break;
+                        }
+                    case "codex":
+                    case "codex-trinkets":
+                    case "codex-anomalies":
+                    case "codex-timewarp":
+                        {
+                            var codex = new CodexPanel(store, config, c => log.Add("open: " + c.DisplayName), s2 => log.Add(s2));
+                            codex.Show();
+                            codex.OpenTab(mode == "codex" ? 0 : mode == "codex-trinkets" ? 1 : mode == "codex-anomalies" ? 2 : 3);
+                            break;
+                        }
                     case "marker":
                         {
                             // The Dark Gift marker wears a real gift's art — the same card the panel
@@ -96,7 +112,7 @@ namespace Toolkit.Standalone
 
                 // Let the alert's animation/measure settle, then look at what ended up on the canvas.
                 var frame = new DispatcherFrame();
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
                 timer.Tick += (s, e) => { timer.Stop(); frame.Continue = false; };
                 timer.Start();
                 Dispatcher.PushFrame(frame);

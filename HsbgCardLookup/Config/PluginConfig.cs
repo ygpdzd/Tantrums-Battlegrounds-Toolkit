@@ -64,6 +64,13 @@ namespace HsbgCardLookup.Config
         // Where the shop-alert strip sits. Unset = its default top-centre spot; the user drags it in
         // the "arrange" session from Settings → Card Search, and the fraction is saved here.
         public HudPlacement TrackedShopAlertHud { get; set; }
+        // The always-available lookup button (Ui.CodexPanel): Dark Gifts, trinkets, anomalies and the
+        // Timewarped Tavern's pool, browsable at any time — the in-game prompts only speak once an
+        // offer exists, which is too late to plan around. On by default: it is one 42px disc.
+        public bool ShowCodex { get; set; } = true;
+        // Where that disc sits. Unset = its default top-right spot; draggable from its own arrange
+        // session, like every other HUD pill.
+        public HudPlacement CodexHud { get; set; }
         // Middle-click a card in the game (shop, board, hand, trinket slot…) to add/remove it from
         // the tracked list. On by default — the direct, mouse-only way to track a card.
         public bool TrackOnMiddleClick { get; set; } = true;

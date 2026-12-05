@@ -49,6 +49,7 @@ namespace HsbgCardLookup.Ui
         private ArrangeTarget _arrangeTargetOnPage = ArrangeTarget.None;  // what THIS page's button arranges
         private Border _arrangeBtn;          // the Arrange/Done toggle button (on the current page, if any)
         private Border _alertArrangeBtn;     // Card Search's own Arrange button for the tracked-shop alert
+        private Border _codexArrangeBtn;     // ...and one for the always-available lookup button
         // Every right-hand control on a settings row (key binding, On/Off pill, cycler, action button)
         // uses this, so their left AND right edges line up down the page.
         private const double ControlW = 106;
@@ -324,6 +325,7 @@ namespace HsbgCardLookup.Ui
             _giftPreview?.Close(); _giftPreview = null;
             _arrangeBtn = null; _arrangeBtnLabel = null;
             _alertArrangeBtn = null;
+            _codexArrangeBtn = null;
             _arrangeTargetOnPage = ArrangeTarget.None;
             _pageRefresh = null;   // page-local; rebuilt when its page shows
             _pageMaster = master;
@@ -1319,6 +1321,35 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.cardSearch.showDuosOn") : Strings.T("settings.cardSearch.showDuosOff");
                 Changed();
             }));
+
+            // The always-available lookup: its own switch and its own arrange button, because this
+            // page's single arrange slot belongs to the search button.
+            var codexFlow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var codexToggle = ToggleRow(Strings.T("settings.codex.show"), _config.ShowCodex, v =>
+            {
+                _config.ShowCodex = v;
+                _status.Text = v ? Strings.T("settings.codex.showOn") : Strings.T("settings.codex.showOff");
+                Changed();
+                UpdateCodexArrangeButton();
+            });
+            codexFlow.Children.Add(codexToggle);
+            _codexArrangeBtn = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 4, 10, 4), Cursor = Cursors.Hand,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+                Child = new TextBlock { Text = Strings.T("settings.common.arrange"), Foreground = UiKit.TextPrimary, FontSize = 13 }
+            };
+            _codexArrangeBtn.MouseLeftButtonUp += (s2, e) => SetArrange(_arranging == ArrangeTarget.Codex ? ArrangeTarget.None : ArrangeTarget.Codex);
+            Tip.Set(_codexArrangeBtn, Strings.T("settings.common.arrangeHint"));
+            codexFlow.Children.Add(_codexArrangeBtn);
+            stack.Children.Add(codexFlow);
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.codex.hint"), Foreground = UiKit.TextMuted, FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 8)
+            });
+            _modeRefresh.Add(UpdateCodexArrangeButton);
 
             // A dedicated arrange button for the alert strip: this page already uses its single
             // arrange slot for the search button, so the alert gets its own small button here.
@@ -2798,6 +2829,7 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
                 case ArrangeTarget.TrackedShopAlert: return true;   // the session forces its own sample up, switch or no switch
+                case ArrangeTarget.Codex: return _config.ShowCodex;
                 case ArrangeTarget.Odds: return _config.ShowFightOdds;
                 case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
                 case ArrangeTarget.EffectPin: return _config.ShowEffectsPanel && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
@@ -2822,6 +2854,23 @@ namespace HsbgCardLookup.Ui
                 label.Foreground = on ? UiKit.AccentBrush : UiKit.TextPrimary;
             }
             _alertArrangeBtn.BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush;
+        }
+
+        private void UpdateCodexArrangeButton()
+        {
+            if (_codexArrangeBtn == null) return;
+            bool enabled = ArrangeTargetEnabled(ArrangeTarget.Codex);
+            bool on = _arranging == ArrangeTarget.Codex;
+            _codexArrangeBtn.IsEnabled = enabled;
+            _codexArrangeBtn.Opacity = enabled ? 1.0 : 0.5;
+            _codexArrangeBtn.Cursor = enabled ? Cursors.Hand : Cursors.Arrow;
+            var label = _codexArrangeBtn.Child as TextBlock;
+            if (label != null)
+            {
+                label.Text = on ? Strings.T("settings.common.done") : Strings.T("settings.common.arrange");
+                label.Foreground = on ? UiKit.AccentBrush : UiKit.TextPrimary;
+            }
+            _codexArrangeBtn.BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush;
         }
 
         private void UpdateArrangeRow()

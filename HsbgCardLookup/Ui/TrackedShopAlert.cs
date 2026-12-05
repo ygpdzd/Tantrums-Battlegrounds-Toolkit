@@ -341,60 +341,9 @@ namespace HsbgCardLookup.Ui
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0)
             };
 
-            var thumb = Thumb(card, (large ? 26 : 24) * s, 5 * s);
-            thumb.Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0);
-            return thumb;
-        }
-
-        // A card's art as a small square icon. One shape for the folded pill, the strip's head and
-        // its rows, so the whole prompt reads as a list of the same objects.
-        private FrameworkElement Thumb(BgCard card, double side, double radius)
-        {
-            var img = new Image { Width = side, Height = side, Stretch = Stretch.UniformToFill };
-            img.Clip = new RectangleGeometry(new Rect(0, 0, side, side), radius, radius);
-            LoadThumb(card, img);
-            return new Border
-            {
-                Width = side, Height = side, CornerRadius = new CornerRadius(radius),
-                Background = PanelBg, ClipToBounds = true, Child = img,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-        }
-
-        // The card's upper part only: at fingertip size the full card face is an unreadable smear of
-        // name and rules text, while the art and the cost badge are what make it recognisable.
-        private static void LoadThumb(BgCard card, Image img)
-        {
-            const int decode = 256;
-            Action<System.Windows.Media.Imaging.BitmapSource> set = bmp =>
-            {
-                if (bmp == null) return;
-                try
-                {
-                    // A square out of the card's upper half: the cost badge and the art, which is
-                    // what makes a trinket recognisable at fingertip size (the name and rules text
-                    // are unreadable there and only add noise).
-                    int bw = bmp.PixelWidth, bh = bmp.PixelHeight;
-                    int side = Math.Max(1, (int)Math.Min(bw, bh * 0.50));
-                    int sx = Math.Max(0, (bw - side) / 2), sy = Math.Max(0, (int)(bh * 0.035));
-                    img.Source = new System.Windows.Media.Imaging.CroppedBitmap(
-                        bmp, new Int32Rect(sx, sy, side, side));
-                }
-                catch { img.Source = bmp; }
-            };
-
-            var sync = CardArt.GetSync(card, false, decode);
-            if (sync != null) { set(sync); return; }
-            img.Tag = card;   // a recycled element must not take a late load for another card
-            var token = card;
-            System.Threading.Tasks.Task.Run(() => CardArt.LoadAsync(card, false, decode))
-                .ContinueWith(t =>
-                {
-                    var bmp = t.Result;
-                    if (bmp == null) return;
-                    try { img.Dispatcher.BeginInvoke(new Action(() => { if (ReferenceEquals(img.Tag, token)) set(bmp); })); }
-                    catch { }
-                }, System.Threading.Tasks.TaskContinuationOptions.OnlyOnRanToCompletion);
+            var thumb = CardThumb.Make(card, (large ? 26 : 24) * s, 5 * s, PanelBg);
+            if (thumb != null) thumb.Margin = new Thickness(0, 0, (large ? 7 : 8) * s, 0);
+            return thumb ?? GlyphNode(glyph, null, s, large);
         }
 
         private static Border Wrap(UIElement row, double s) => new Border

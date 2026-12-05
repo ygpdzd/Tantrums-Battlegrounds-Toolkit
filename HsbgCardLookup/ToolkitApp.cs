@@ -44,6 +44,7 @@ namespace HsbgCardLookup
         private Ui.TrackedCards _tracked;                     // pinned cards from the F3 search
         private Game.TrackedShopWatcher _trackedShop;         // alerts when a pinned card is in Bob's shop
         private Ui.TrackedShopAlert _trackedShopAlert;        // the in-game alert strip
+        private Ui.CodexPanel _codex;                         // always-available lookup (gifts/trinkets/anomalies/timewarp)
         private Game.TrinketOfferWatcher _trinketOffer;       // names the trinkets on offer at the pick
         private Game.MiddleClickTracker _middleClick;         // middle-click a card in-game to track it
         private Game.BgHud _bgHud;                               // always-on trinkets/anomaly HUD
@@ -176,6 +177,9 @@ namespace HsbgCardLookup
             _middleClick = new Game.MiddleClickTracker(_config, _store, _tracked, _ui,
                 (card, added) => _trackedShopAlert?.ShowFeedback(card, added), Log);
             _overlayLarge = new OverlayLarge(_store, _config, _cardLanguage, _hotkey, _floating, _tracked, OpenSettings, CheckForUpdatesInteractive, _version.ToString());
+            // Its own button, so "what can still come up" is a click away at any time — the in-game
+            // prompts only appear once an offer is on screen, which is too late to plan around.
+            _codex = new Ui.CodexPanel(_store, _config, openTracked, Log);
             _bgHud = new Game.BgHud(_store, _config, _ui);
             _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName);
             _darkGifts = new Game.DarkGiftWatcher(_store, _config, _ui, Log);
@@ -310,6 +314,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Layout(); // boxes assembled into one stay together
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
             _searchButton?.Poll(); // in-game 🔍 button by the card-list book (shows during a BG match)
+            _codex?.Poll();        // the always-available lookup button
             _bell?.Poll();         // the bell beside it
             _trackedShop?.Poll();  // pinned card in Bob's shop → in-game alert
             _trinketOffer?.Poll(); // the trinkets on offer at the pick → in-game alert
@@ -331,6 +336,7 @@ namespace HsbgCardLookup
                 _arrangeBackdrop.Close();
                 _floating?.CloseAll();
                 _trackedShopAlert?.CloseAll();
+                _codex?.CloseAll();
                 _bgHud?.CloseAll();
                 _bgMmr?.CloseAll();
                 _darkGifts?.CloseAll();
@@ -655,6 +661,7 @@ namespace HsbgCardLookup
             LanguageChanged?.Invoke();
             _overlayLarge?.OnLanguageChanged();
             _trackedShopAlert?.OnLanguageChanged();
+            _codex?.OnLanguageChanged();
             _darkGifts?.OnLanguageChanged();
             _lobbyTribes?.OnLanguageChanged();
             _turnCounter?.OnLanguageChanged();
@@ -704,6 +711,7 @@ namespace HsbgCardLookup
             RewireHotkeys();
             _overlayLarge?.RefreshPool();   // pick up a Show-Duos change live
             _trackedShopAlert?.OnSettingsChanged();  // hide the alert at once when switched off
+            _codex?.OnSettingsChanged();             // the lookup button on/off
             _floating?.OnSettingChanged();  // reconcile floating-card visibility (Hide-with-app toggle)
             ReapplyFeatures();
         }
@@ -764,6 +772,7 @@ namespace HsbgCardLookup
             _searchButton?.OnSettingsChanged(); // in-game search button on/off
             _bell?.OnSettingsChanged();         // stands down during an arrange session
             _trackedShopAlert?.OnSettingsChanged();   // the shop alert, and the pinned trinket icon
+            _codex?.OnSettingsChanged();              // the lookup button on/off
         }
 
         // Enter/leave arrange mode for ONE feature. Everything else on the canvas stands down for the
@@ -781,6 +790,7 @@ namespace HsbgCardLookup
             _bgHud?.SetArrange(target);
             _bgMmr?.SetArrange(target);
             try { _trackedShopAlert?.SetArranging(target == Ui.ArrangeTarget.TrackedShopAlert); } catch { }
+            try { _codex?.SetArranging(target == Ui.ArrangeTarget.Codex); } catch { }
             ReapplyFeatures();
 
             // A Done button on the overlay itself: clicking back into the settings window would take
@@ -805,6 +815,7 @@ namespace HsbgCardLookup
                 case Ui.ArrangeTarget.SearchButton: _config.SearchButtonHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Bell: _config.BellHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.TrackedShopAlert: _config.TrackedShopAlertHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.Codex: _config.CodexHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Odds: _config.FightOddsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Effects:
                     _config.EffectHud1 = new HudPlacement(); _config.EffectHud2 = new HudPlacement(); _config.EffectHud3 = new HudPlacement();
