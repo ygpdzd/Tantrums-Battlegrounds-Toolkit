@@ -660,5 +660,10 @@
   "settings.tools.status.new": "A versão {0} está disponível",
   "settings.tools.deleteConfirm": "Mover {0} ({1}) para a Lixeira?\n\nÉ preciso fechar o Hearthstone para isso. Se o mod veio com um instalador, é melhor desinstalá-lo em Configurações do Windows → Aplicativos.",
   "settings.tools.deleted": "{0} foi movido para a Lixeira.",
-  "settings.tools.deleteFailed": "Não foi possível excluir {0}: {1}\n\nSe o Hearthstone estiver em execução, feche-o e tente de novo."
+  "settings.tools.deleteFailed": "Não foi possível excluir {0}: {1}\n\nSe o Hearthstone estiver em execução, feche-o e tente de novo.",
+  "settings.cardSearch.trackOnMiddleClick": "Clique com o botão do meio numa carta para a seguir",
+  "settings.cardSearch.trackOnMiddleClickOn": "Seguimento com botão do meio ativado.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Seguimento com botão do meio desativado.",
+  "trackedShop.middleAdded": "A seguir {0}",
+  "trackedShop.middleRemoved": "{0} não é mais seguido"
 }

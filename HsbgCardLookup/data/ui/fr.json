@@ -660,5 +660,10 @@
   "settings.tools.status.new": "La version {0} est disponible",
   "settings.tools.deleteConfirm": "Déplacer {0} ({1}) dans la Corbeille ?\n\nHearthstone doit être fermé pour cela. Si le mod est fourni avec un installateur, le désinstaller via Paramètres Windows → Applications est plus propre.",
   "settings.tools.deleted": "{0} a été déplacé dans la Corbeille.",
-  "settings.tools.deleteFailed": "Impossible de supprimer {0} : {1}\n\nSi Hearthstone est en cours d’exécution, fermez-le et réessayez."
+  "settings.tools.deleteFailed": "Impossible de supprimer {0} : {1}\n\nSi Hearthstone est en cours d’exécution, fermez-le et réessayez.",
+  "settings.cardSearch.trackOnMiddleClick": "Clic molette sur une carte pour la suivre",
+  "settings.cardSearch.trackOnMiddleClickOn": "Suivi par clic molette activé.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Suivi par clic molette désactivé.",
+  "trackedShop.middleAdded": "Suivi de {0}",
+  "trackedShop.middleRemoved": "{0} n'est plus suivi"
 }

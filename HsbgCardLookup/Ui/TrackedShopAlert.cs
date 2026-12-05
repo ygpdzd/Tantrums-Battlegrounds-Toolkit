@@ -175,6 +175,64 @@ namespace HsbgCardLookup.Ui
             return Math.Max(0.7, Math.Min(1.8, h / 1080.0));
         }
 
+        /// <summary>Brief confirmation after a middle-click tracks/untracks a card (UI thread).</summary>
+        public void ShowFeedback(BgCard card, bool added)
+        {
+            if (card == null) return;
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return;
+
+            if (!_attached)
+            {
+                _host = new Border { Visibility = Visibility.Collapsed, SnapsToDevicePixels = true };
+                _host.MouseEnter += OnHold;
+                _host.MouseLeave += OnResume;
+                Panel.SetZIndex(_host, 20);
+                canvas.Children.Add(_host);
+                try { HostServices.Overlay?.SetHitTestVisible(_host); } catch { }
+                _sizeHandler = (s, e) => { if (_host != null && _host.Visibility == Visibility.Visible) Layout(); };
+                canvas.SizeChanged += _sizeHandler;
+                _attached = true;
+            }
+
+            _lastSig = null;
+            _host.Child = BuildFeedback(card, added);
+            Layout();
+            _host.Visibility = Visibility.Visible;
+            _host.Opacity = 1;
+            _host.BeginAnimation(UIElement.OpacityProperty, null);
+            var fade = new DoubleAnimation(1, 0, new Duration(TimeSpan.FromSeconds(2.8)))
+            {
+                BeginTime = TimeSpan.FromSeconds(1)
+            };
+            fade.Completed += (s, e) => { if (_host != null) _host.Visibility = Visibility.Collapsed; };
+            _host.BeginAnimation(UIElement.OpacityProperty, fade);
+        }
+
+        private FrameworkElement BuildFeedback(BgCard card, bool added)
+        {
+            double s = Scale();
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new TextBlock
+            {
+                Text = added ? "★" : "☆", Foreground = GoldBrush, FontSize = 18 * s, FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8 * s, 0)
+            });
+            row.Children.Add(new TextBlock
+            {
+                Text = Strings.F(added ? "trackedShop.middleAdded" : "trackedShop.middleRemoved", card.DisplayName),
+                Foreground = UiKit.TextPrimary, FontSize = 14 * s, FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 320 * s
+            });
+            return new Border
+            {
+                Child = row, Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8 * s), Padding = new Thickness(12 * s, 7 * s, 12 * s, 7 * s),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.7 },
+            };
+        }
+
         public void OnSettingsChanged()
         {
             if (!_config.AlertTrackedInShop && _host != null) _host.Visibility = Visibility.Collapsed;

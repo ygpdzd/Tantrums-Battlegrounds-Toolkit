@@ -660,5 +660,10 @@
   "settings.tools.status.new": "Version {0} ist verfügbar",
   "settings.tools.deleteConfirm": "{0} ({1}) in den Papierkorb verschieben?\n\nHearthstone muss dafür geschlossen sein. Wenn die Mod mit einem Installer kam, ist das Deinstallieren über Windows-Einstellungen → Apps sauberer.",
   "settings.tools.deleted": "{0} wurde in den Papierkorb verschoben.",
-  "settings.tools.deleteFailed": "{0} konnte nicht gelöscht werden: {1}\n\nWenn Hearthstone läuft, schließt es und versucht es erneut."
+  "settings.tools.deleteFailed": "{0} konnte nicht gelöscht werden: {1}\n\nWenn Hearthstone läuft, schließt es und versucht es erneut.",
+  "settings.cardSearch.trackOnMiddleClick": "Karte mit der Mitteltaste verfolgen",
+  "settings.cardSearch.trackOnMiddleClickOn": "Verfolgen per Mitteltaste an.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Verfolgen per Mitteltaste aus.",
+  "trackedShop.middleAdded": "{0} wird verfolgt",
+  "trackedShop.middleRemoved": "{0} nicht mehr verfolgt"
 }

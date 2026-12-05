@@ -660,5 +660,10 @@
   "settings.tools.status.new": "バージョン {0} があります",
   "settings.tools.deleteConfirm": "{0}（{1}）をごみ箱に移動しますか？\n\nこの操作にはハースストーンを閉じておく必要があります。セットアップで入れたModは、Windowsの設定 → アプリ からアンインストールする方が確実です。",
   "settings.tools.deleted": "{0} をごみ箱に移動しました。",
-  "settings.tools.deleteFailed": "{0} を削除できませんでした：{1}\n\nハースストーンが起動している場合は、閉じてからもう一度お試しください。"
+  "settings.tools.deleteFailed": "{0} を削除できませんでした：{1}\n\nハースストーンが起動している場合は、閉じてからもう一度お試しください。",
+  "settings.cardSearch.trackOnMiddleClick": "カードをミドルクリックで追跡",
+  "settings.cardSearch.trackOnMiddleClickOn": "ミドルクリック追跡 オン。",
+  "settings.cardSearch.trackOnMiddleClickOff": "ミドルクリック追跡 オフ。",
+  "trackedShop.middleAdded": "{0} を追跡中",
+  "trackedShop.middleRemoved": "{0} の追跡を解除"
 }

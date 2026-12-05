@@ -660,5 +660,10 @@
   "settings.tools.status.new": "มีเวอร์ชัน {0} พร้อมใช้งาน",
   "settings.tools.deleteConfirm": "ย้าย {0} ({1}) ไปที่ถังขยะหรือไม่\n\nต้องปิด Hearthstone ก่อน หากม็อดมาพร้อมตัวติดตั้ง การถอนการติดตั้งจากการตั้งค่า Windows → แอปจะสะอาดกว่า",
   "settings.tools.deleted": "ย้าย {0} ไปที่ถังขยะแล้ว",
-  "settings.tools.deleteFailed": "ลบ {0} ไม่ได้: {1}\n\nหาก Hearthstone เปิดอยู่ ให้ปิดแล้วลองอีกครั้ง"
+  "settings.tools.deleteFailed": "ลบ {0} ไม่ได้: {1}\n\nหาก Hearthstone เปิดอยู่ ให้ปิดแล้วลองอีกครั้ง",
+  "settings.cardSearch.trackOnMiddleClick": "คลิกกลางที่การ์ดเพื่อติดตาม",
+  "settings.cardSearch.trackOnMiddleClickOn": "เปิดการติดตามด้วยคลิกกลาง",
+  "settings.cardSearch.trackOnMiddleClickOff": "ปิดการติดตามด้วยคลิกกลาง",
+  "trackedShop.middleAdded": "กำลังติดตาม {0}",
+  "trackedShop.middleRemoved": "ยกเลิกการติดตาม {0}"
 }

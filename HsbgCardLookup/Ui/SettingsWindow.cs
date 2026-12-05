@@ -1325,6 +1325,13 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }));
 
+            stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.trackOnMiddleClick"), _config.TrackOnMiddleClick, v =>
+            {
+                _config.TrackOnMiddleClick = v;
+                _status.Text = v ? Strings.T("settings.cardSearch.trackOnMiddleClickOn") : Strings.T("settings.cardSearch.trackOnMiddleClickOff");
+                Changed();
+            }));
+
             stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.floatingHeader")));
             stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.dragFromDetail"), _config.DragFromDetail, v =>
             {

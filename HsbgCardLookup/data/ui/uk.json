@@ -660,5 +660,10 @@
   "settings.tools.status.new": "Доступна версія {0}",
   "settings.tools.deleteConfirm": "Перенести {0} ({1}) до Кошика?\n\nДля цього Hearthstone має бути закритий. Якщо мод встановлено інсталятором, краще видалити його через Параметри Windows → Програми.",
   "settings.tools.deleted": "{0} перенесено до Кошика.",
-  "settings.tools.deleteFailed": "Не вдалося видалити {0}: {1}\n\nЯкщо Hearthstone запущено, закрийте його і спробуйте ще раз."
+  "settings.tools.deleteFailed": "Не вдалося видалити {0}: {1}\n\nЯкщо Hearthstone запущено, закрийте його і спробуйте ще раз.",
+  "settings.cardSearch.trackOnMiddleClick": "Середній клік по карті — відстежувати",
+  "settings.cardSearch.trackOnMiddleClickOn": "Відстеження середнім кліком увімкнено.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Відстеження середнім кліком вимкнено.",
+  "trackedShop.middleAdded": "Відстежується: {0}",
+  "trackedShop.middleRemoved": "Більше не відстежується: {0}"
 }

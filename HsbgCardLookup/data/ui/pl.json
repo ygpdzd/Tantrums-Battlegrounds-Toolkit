@@ -660,5 +660,10 @@
   "settings.tools.status.new": "Dostępna wersja {0}",
   "settings.tools.deleteConfirm": "Przenieść {0} ({1}) do Kosza?\n\nHearthstone musi być do tego zamknięty. Jeśli mod został zainstalowany instalatorem, czystsze jest odinstalowanie go w Ustawieniach Windows → Aplikacje.",
   "settings.tools.deleted": "{0} przeniesiono do Kosza.",
-  "settings.tools.deleteFailed": "Nie udało się usunąć {0}: {1}\n\nJeśli Hearthstone jest uruchomiony, zamknij go i spróbuj ponownie."
+  "settings.tools.deleteFailed": "Nie udało się usunąć {0}: {1}\n\nJeśli Hearthstone jest uruchomiony, zamknij go i spróbuj ponownie.",
+  "settings.cardSearch.trackOnMiddleClick": "Środkowym przyciskiem myszy śledź kartę",
+  "settings.cardSearch.trackOnMiddleClickOn": "Śledzenie środkowym przyciskiem włączone.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Śledzenie środkowym przyciskiem wyłączone.",
+  "trackedShop.middleAdded": "Śledzenie: {0}",
+  "trackedShop.middleRemoved": "Nie śledzono już: {0}"
 }

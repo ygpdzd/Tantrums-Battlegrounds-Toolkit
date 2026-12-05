@@ -44,6 +44,7 @@ namespace HsbgCardLookup
         private Ui.TrackedCards _tracked;                     // pinned cards from the F3 search
         private Game.TrackedShopWatcher _trackedShop;         // alerts when a pinned card is in Bob's shop
         private Ui.TrackedShopAlert _trackedShopAlert;        // the in-game alert strip
+        private Game.MiddleClickTracker _middleClick;         // middle-click a card in-game to track it
         private Game.BgHud _bgHud;                               // always-on trinkets/anomaly HUD
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
         private Game.MatchUploader _matchUploader;                // its report to the site's community stats
@@ -165,6 +166,9 @@ namespace HsbgCardLookup
             _trackedShopAlert = new Ui.TrackedShopAlert(_config, openTracked);
             _trackedShop = new Game.TrackedShopWatcher(_store, _config, _tracked, Log);
             _trackedShop.Found += cards => _trackedShopAlert?.Show(cards);
+            // Middle-click a card wherever it sits in the game → track/untrack, with a brief on-screen confirmation.
+            _middleClick = new Game.MiddleClickTracker(_config, _store, _tracked, _ui,
+                (card, added) => _trackedShopAlert?.ShowFeedback(card, added), Log);
             _overlayLarge = new OverlayLarge(_store, _config, _cardLanguage, _hotkey, _floating, _tracked, OpenSettings, CheckForUpdatesInteractive, _version.ToString());
             _bgHud = new Game.BgHud(_store, _config, _ui);
             _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName);
@@ -311,6 +315,7 @@ namespace HsbgCardLookup
         public void Stop()
         {
             _hotkey?.Uninstall();
+            _middleClick?.CloseAll();   // uninstall the global middle-click hook
             _ui?.Invoke(() =>
             {
                 _settings?.Close(); _settings = null;

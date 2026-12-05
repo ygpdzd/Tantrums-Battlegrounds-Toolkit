@@ -61,6 +61,9 @@ namespace HsbgCardLookup.Config
         // Master switch for the shop alert. On by default: pinning a card is an explicit request to
         // be told when it appears, and the alert only shows up in a match anyway.
         public bool AlertTrackedInShop { get; set; } = true;
+        // Middle-click a card in the game (shop, board, hand, trinket slot…) to add/remove it from
+        // the tracked list. On by default — the direct, mouse-only way to track a card.
+        public bool TrackOnMiddleClick { get; set; } = true;
         // Dev shortcut: use local public/ PNGs instead of the pack/CDN WebP. Off by default.
         public bool UseLocalDevArt { get; set; } = false;
         // Custom folder for the (large ~200MB) card-art cache. Empty = default (DataDir\art-cache).

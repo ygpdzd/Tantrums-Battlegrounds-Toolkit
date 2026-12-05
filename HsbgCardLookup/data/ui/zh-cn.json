@@ -660,5 +660,10 @@
   "settings.tools.status.new": "有可用的 {0} 版本",
   "settings.tools.deleteConfirm": "要把 {0}（{1}）移到回收站吗？\n\n为此必须关闭炉石传说。如果该模组是随安装程序安装的，从 Windows 设置 → 应用中卸载更干净。",
   "settings.tools.deleted": "{0} 已移到回收站。",
-  "settings.tools.deleteFailed": "无法删除 {0}：{1}\n\n如果炉石传说正在运行，请关闭后重试。"
+  "settings.tools.deleteFailed": "无法删除 {0}：{1}\n\n如果炉石传说正在运行，请关闭后重试。",
+  "settings.cardSearch.trackOnMiddleClick": "中键点击卡牌进行追踪",
+  "settings.cardSearch.trackOnMiddleClickOn": "中键追踪已开启。",
+  "settings.cardSearch.trackOnMiddleClickOff": "中键追踪已关闭。",
+  "trackedShop.middleAdded": "已追踪 {0}",
+  "trackedShop.middleRemoved": "已取消追踪 {0}"
 }

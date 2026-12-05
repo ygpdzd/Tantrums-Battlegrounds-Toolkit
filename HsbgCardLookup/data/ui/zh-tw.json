@@ -660,5 +660,10 @@
   "settings.tools.status.new": "有可用的 {0} 版本",
   "settings.tools.deleteConfirm": "要把 {0}（{1}）移到資源回收筒嗎？\n\n為此必須關閉爐石戰記。如果該模組是隨安裝程式安裝的，從 Windows 設定 → 應用程式中解除安裝更乾淨。",
   "settings.tools.deleted": "{0} 已移到資源回收筒。",
-  "settings.tools.deleteFailed": "無法刪除 {0}：{1}\n\n如果爐石戰記正在執行，請關閉後重試。"
+  "settings.tools.deleteFailed": "無法刪除 {0}：{1}\n\n如果爐石戰記正在執行，請關閉後重試。",
+  "settings.cardSearch.trackOnMiddleClick": "中鍵點擊卡牌進行追蹤",
+  "settings.cardSearch.trackOnMiddleClickOn": "中鍵追蹤已開啟。",
+  "settings.cardSearch.trackOnMiddleClickOff": "中鍵追蹤已關閉。",
+  "trackedShop.middleAdded": "已追蹤 {0}",
+  "trackedShop.middleRemoved": "已取消追蹤 {0}"
 }

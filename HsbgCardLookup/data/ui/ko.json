@@ -660,5 +660,10 @@
   "settings.tools.status.new": "버전 {0} 사용 가능",
   "settings.tools.deleteConfirm": "{0}({1})을(를) 휴지통으로 이동할까요?\n\n이 작업을 하려면 하스스톤을 닫아야 합니다. 설치 프로그램으로 설치한 모드는 Windows 설정 → 앱에서 제거하는 편이 더 깔끔합니다.",
   "settings.tools.deleted": "{0}을(를) 휴지통으로 이동했습니다.",
-  "settings.tools.deleteFailed": "{0}을(를) 삭제하지 못했습니다: {1}\n\n하스스톤이 실행 중이면 닫고 다시 시도하세요."
+  "settings.tools.deleteFailed": "{0}을(를) 삭제하지 못했습니다: {1}\n\n하스스톤이 실행 중이면 닫고 다시 시도하세요.",
+  "settings.cardSearch.trackOnMiddleClick": "카드에 휠 클릭해 추적",
+  "settings.cardSearch.trackOnMiddleClickOn": "휠 클릭 추적 켜짐.",
+  "settings.cardSearch.trackOnMiddleClickOff": "휠 클릭 추적 꺼짐.",
+  "trackedShop.middleAdded": "{0} 추적 중",
+  "trackedShop.middleRemoved": "{0} 추적 해제"
 }

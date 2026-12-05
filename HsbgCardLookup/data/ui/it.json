@@ -660,5 +660,10 @@
   "settings.tools.status.new": "È disponibile la versione {0}",
   "settings.tools.deleteConfirm": "Spostare {0} ({1}) nel Cestino?\n\nPer farlo Hearthstone deve essere chiuso. Se la mod è arrivata con un programma di installazione, disinstallarla da Impostazioni di Windows → App è più pulito.",
   "settings.tools.deleted": "{0} è stata spostata nel Cestino.",
-  "settings.tools.deleteFailed": "Impossibile eliminare {0}: {1}\n\nSe Hearthstone è in esecuzione, chiudilo e riprova."
+  "settings.tools.deleteFailed": "Impossibile eliminare {0}: {1}\n\nSe Hearthstone è in esecuzione, chiudilo e riprova.",
+  "settings.cardSearch.trackOnMiddleClick": "Tasto medio su una carta per tracciarla",
+  "settings.cardSearch.trackOnMiddleClickOn": "Tracciamento con tasto medio attivo.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Tracciamento con tasto medio disattivato.",
+  "trackedShop.middleAdded": "Tracciamento di {0}",
+  "trackedShop.middleRemoved": "{0} non più tracciato"
 }

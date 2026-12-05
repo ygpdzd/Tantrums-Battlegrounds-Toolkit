@@ -660,5 +660,10 @@
   "settings.tools.status.new": "Version {0} is available",
   "settings.tools.deleteConfirm": "Move {0} ({1}) to the Recycle Bin?\n\nHearthstone has to be closed for this. If the mod came with a Setup, uninstalling it from Windows Settings → Apps is cleaner.",
   "settings.tools.deleted": "{0} moved to the Recycle Bin.",
-  "settings.tools.deleteFailed": "Couldn't delete {0}: {1}\n\nIf Hearthstone is running, close it and try again."
+  "settings.tools.deleteFailed": "Couldn't delete {0}: {1}\n\nIf Hearthstone is running, close it and try again.",
+  "settings.cardSearch.trackOnMiddleClick": "Middle-click a card to track it",
+  "settings.cardSearch.trackOnMiddleClickOn": "Middle-click tracking on.",
+  "settings.cardSearch.trackOnMiddleClickOff": "Middle-click tracking off.",
+  "trackedShop.middleAdded": "Tracking {0}",
+  "trackedShop.middleRemoved": "Untracked {0}"
 }
