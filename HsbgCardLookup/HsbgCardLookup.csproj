@@ -200,6 +200,8 @@
     <Compile Include="Ui\FloatingCard.cs" />
     <Compile Include="Ui\FloatingCardManager.cs" />
     <Compile Include="Ui\TrackedCards.cs" />
+    <Compile Include="Ui\TrackedShopAlert.cs" />
+    <Compile Include="Game\TrackedShopWatcher.cs" />
     <Compile Include="Ui\SettingsWindow.cs" />
     <Compile Include="Ui\SettingsSearch.cs" />
     <Compile Include="Ui\SettingsNotes.cs" />

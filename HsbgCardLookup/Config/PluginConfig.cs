@@ -54,15 +54,13 @@ namespace HsbgCardLookup.Config
         public double FloatingCardWidth { get; set; } = 0;
 
         // Tracked cards ("watchlist"): ids of cards the player pinned in the F3 search, in the order
-        // they were added. They persist across sessions and show in a small draggable panel while a
-        // game is on. Ids are CardStore/BgCard.Id (int) — local to this data set, not Blizzard card ids.
+        // they were added. They persist across sessions. While a Battlegrounds match is on, an in-game
+        // alert fires when one of them shows up in Bob's shop. Ids are CardStore/BgCard.Id (int) —
+        // local to this data set, not Blizzard card ids.
         public List<int> TrackedCardIds { get; set; } = new List<int>();
-        // Master switch for the tracked-cards panel. Off by default; tracking a first card still
-        // remembers the card, and turning this on shows whatever is tracked.
-        public bool ShowTrackedPanel { get; set; } = false;
-        // Where the panel sits (screen DIPs). (0,0) = first-run corner placement.
-        public double TrackedPanelLeft { get; set; } = 0;
-        public double TrackedPanelTop { get; set; } = 0;
+        // Master switch for the shop alert. On by default: pinning a card is an explicit request to
+        // be told when it appears, and the alert only shows up in a match anyway.
+        public bool AlertTrackedInShop { get; set; } = true;
         // Dev shortcut: use local public/ PNGs instead of the pack/CDN WebP. Off by default.
         public bool UseLocalDevArt { get; set; } = false;
         // Custom folder for the (large ~200MB) card-art cache. Empty = default (DataDir\art-cache).

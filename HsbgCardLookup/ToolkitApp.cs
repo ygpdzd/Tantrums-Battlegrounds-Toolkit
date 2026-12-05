@@ -42,6 +42,8 @@ namespace HsbgCardLookup
         private OverlayLarge _overlayLarge;
         private FloatingCardManager _floating;
         private Ui.TrackedCards _tracked;                     // pinned cards from the F3 search
+        private Game.TrackedShopWatcher _trackedShop;         // alerts when a pinned card is in Bob's shop
+        private Ui.TrackedShopAlert _trackedShopAlert;        // the in-game alert strip
         private Game.BgHud _bgHud;                               // always-on trinkets/anomaly HUD
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
         private Game.MatchUploader _matchUploader;                // its report to the site's community stats
@@ -150,15 +152,19 @@ namespace HsbgCardLookup
             _hotkey.HotkeyPressed += OnHotkeyPressed;
 
             _floating = new FloatingCardManager(_config);
-            // Clicking a card in the watchlist reopens the search on it. ShowCard both selects the
+            _tracked = new Ui.TrackedCards(_config, _store);
+            // Clicking a card in the shop alert reopens the search on it. ShowCard both selects the
             // card and shows the overlay if it's hidden — done in one UI dispatch so the window's
             // visibility can't be flipped back by a queued Toggle().
-            _tracked = new Ui.TrackedCards(_config, _store, c => _ui.BeginInvoke(new Action(() =>
+            Action<Search.BgCard> openTracked = c => _ui.BeginInvoke(new Action(() =>
             {
                 if (_overlayLarge == null) return;
                 NoteCardsNeeded();
                 _overlayLarge.ShowCard(c);
-            })));
+            }));
+            _trackedShopAlert = new Ui.TrackedShopAlert(_config, openTracked);
+            _trackedShop = new Game.TrackedShopWatcher(_store, _config, _tracked, Log);
+            _trackedShop.Found += cards => _trackedShopAlert?.Show(cards);
             _overlayLarge = new OverlayLarge(_store, _config, _cardLanguage, _hotkey, _floating, _tracked, OpenSettings, CheckForUpdatesInteractive, _version.ToString());
             _bgHud = new Game.BgHud(_store, _config, _ui);
             _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName);
@@ -295,6 +301,7 @@ namespace HsbgCardLookup
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
             _searchButton?.Poll(); // in-game 🔍 button by the card-list book (shows during a BG match)
             _bell?.Poll();         // the bell beside it
+            _trackedShop?.Poll();  // pinned card in Bob's shop → in-game alert
             PollBackgroundUpdateCheck(); // re-attempt every 20 min so a long session isn't frozen at launch-time state
             _cardLanguage?.PollHdt();      // following the host's language setting: re-read it once a minute
             EnsureCardDataWhenInMatch();   // a match is on and the card language's data isn't here yet → fetch it
@@ -311,7 +318,7 @@ namespace HsbgCardLookup
                 _arrangeBanner?.Close(); _arrangeBanner = null;
                 _arrangeBackdrop.Close();
                 _floating?.CloseAll();
-                _tracked?.CloseAll();
+                _trackedShopAlert?.CloseAll();
                 _bgHud?.CloseAll();
                 _bgMmr?.CloseAll();
                 _darkGifts?.CloseAll();
@@ -587,7 +594,6 @@ namespace HsbgCardLookup
                 {
                     _store.Load();                 // now reads the freshly-written cache copy (and re-lays the card language)
                     _cardLanguage?.OnEnglishReloaded();
-                    _tracked?.OnSettingsChanged(); // re-resolve tracked ids against the refreshed card pool
                     _overlayLarge?.RefreshPool();
                 });
                 Log($"Data refreshed: patch {file.Patch} ({_store.LoadInfo})");
@@ -636,7 +642,7 @@ namespace HsbgCardLookup
             Ui.DarkGiftPanel.SetKeywordHighlight(_cardLanguage.Vocab.Keyword.Values);
             LanguageChanged?.Invoke();
             _overlayLarge?.OnLanguageChanged();
-            _tracked?.OnLanguageChanged();
+            _trackedShopAlert?.OnLanguageChanged();
             _darkGifts?.OnLanguageChanged();
             _lobbyTribes?.OnLanguageChanged();
             _turnCounter?.OnLanguageChanged();
@@ -685,7 +691,7 @@ namespace HsbgCardLookup
             _cardLanguage?.Refresh();   // no-op unless the resolved language changed; a change applies from cache, downloads nothing
             RewireHotkeys();
             _overlayLarge?.RefreshPool();   // pick up a Show-Duos change live
-            _tracked?.OnSettingsChanged();  // show/hide the watchlist per its toggle
+            _trackedShopAlert?.OnSettingsChanged();  // hide the alert at once when switched off
             _floating?.OnSettingChanged();  // reconcile floating-card visibility (Hide-with-app toggle)
             ReapplyFeatures();
         }
@@ -697,7 +703,7 @@ namespace HsbgCardLookup
             try { _bgHud?.CloseAll(); } catch { }
             try { _bgMmr?.CloseAll(); } catch { }
             Ui.PanelDock.Init(_config);
-            _tracked?.ReloadPlacement();
+            _trackedShopAlert?.CloseAll();
             _lobbyTribes?.ReloadPlacement();
             _turnCounter?.ReloadPlacement();
             _timewarp?.ReloadPlacement();

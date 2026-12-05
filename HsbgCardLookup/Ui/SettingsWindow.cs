@@ -1318,10 +1318,10 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }));
 
-            stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.showTrackedPanel"), _config.ShowTrackedPanel, v =>
+            stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.alertTrackedInShop"), _config.AlertTrackedInShop, v =>
             {
-                _config.ShowTrackedPanel = v;
-                _status.Text = v ? Strings.T("settings.cardSearch.showTrackedPanelOn") : Strings.T("settings.cardSearch.showTrackedPanelOff");
+                _config.AlertTrackedInShop = v;
+                _status.Text = v ? Strings.T("settings.cardSearch.alertTrackedInShopOn") : Strings.T("settings.cardSearch.alertTrackedInShopOff");
                 Changed();
             }));
 
