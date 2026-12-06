@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "uma oferta garantida: {0} (seu tipo principal)",
   "gifts.header.mostCommonType": "uma oferta será do seu tipo mais comum",
   "gifts.header.fromTurn6": "a partir do turno 6, uma oferta é do seu tipo mais comum",
+  "gifts.note.anyMinion": "Qualquer lacaio",
   "gifts.note.spellcraftOnly": "só lacaios com Feitiçaria",
   "gifts.note.moreOftenOnRally": "mais frequente em lacaios com Conclamar",
   "gifts.note.deathrattleOnly": "só lacaios com Último Suspiro",

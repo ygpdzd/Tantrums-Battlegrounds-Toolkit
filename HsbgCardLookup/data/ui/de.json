@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "ein Angebot garantiert: {0} (Euer häufigster Typ)",
   "gifts.header.mostCommonType": "ein Angebot ist Euer häufigster Dienertyp",
   "gifts.header.fromTurn6": "ab Zug 6 ist ein Angebot Euer häufigster Dienertyp",
+  "gifts.note.anyMinion": "Jeder Diener",
   "gifts.note.spellcraftOnly": "nur Diener mit Zauberkunde",
   "gifts.note.moreOftenOnRally": "häufiger bei Dienern mit Mobilisieren",
   "gifts.note.deathrattleOnly": "nur Diener mit Todesröcheln",

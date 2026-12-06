@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "保證有一個選項為{0}（你最多的類型）",
   "gifts.header.mostCommonType": "其中一個選項會是你最多的手下類型",
   "gifts.header.fromTurn6": "從第6回合起，其中一個選項會是你最多的手下類型",
+  "gifts.note.anyMinion": "任意手下",
   "gifts.note.spellcraftOnly": "僅限造法手下",
   "gifts.note.moreOftenOnRally": "奮戰手下較常出現",
   "gifts.note.deathrattleOnly": "僅限死亡之聲手下",

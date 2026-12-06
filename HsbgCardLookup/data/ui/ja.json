@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "選択肢の1つは確定：{0}（最多の種族）",
   "gifts.header.mostCommonType": "選択肢の1つは最多の種族になります",
   "gifts.header.fromTurn6": "6ターン目から、選択肢の1つは最多の種族になります",
+  "gifts.note.anyMinion": "任意のミニオン",
   "gifts.note.spellcraftOnly": "呪文錬成ミニオンのみ",
   "gifts.note.moreOftenOnRally": "勝鬨ミニオンに出やすい",
   "gifts.note.deathrattleOnly": "断末魔ミニオンのみ",

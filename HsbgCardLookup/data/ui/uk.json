@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "одна пропозиція гарантована: {0} (ваш головний тип)",
   "gifts.header.mostCommonType": "одна пропозиція буде вашого найчастішого типу",
   "gifts.header.fromTurn6": "з 6-го ходу одна пропозиція — вашого найчастішого типу",
+  "gifts.note.anyMinion": "Будь-який слуга",
   "gifts.note.spellcraftOnly": "Spellcraft minions only",
   "gifts.note.moreOftenOnRally": "more often on Rally minions",
   "gifts.note.deathrattleOnly": "Deathrattle minions only",

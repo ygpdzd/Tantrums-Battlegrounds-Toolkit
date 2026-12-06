@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "una oferta garantizada: {0} (tu tipo principal)",
   "gifts.header.mostCommonType": "una oferta será de tu tipo más común",
   "gifts.header.fromTurn6": "desde el turno 6, una oferta es de tu tipo más común",
+  "gifts.note.anyMinion": "Cualquier esbirro",
   "gifts.note.spellcraftOnly": "solo esbirros con Hechicería",
   "gifts.note.moreOftenOnRally": "más a menudo en esbirros con Alentar",
   "gifts.note.deathrattleOnly": "solo esbirros con Último aliento",

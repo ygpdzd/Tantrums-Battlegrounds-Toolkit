@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "必有一个选项为：{0}（你最多的类型）",
   "gifts.header.mostCommonType": "将有一个选项为你最多的随从类型",
   "gifts.header.fromTurn6": "从第6回合起，有一个选项为你最多的随从类型",
+  "gifts.note.anyMinion": "任意随从",
   "gifts.note.spellcraftOnly": "仅塑造法术随从",
   "gifts.note.moreOftenOnRally": "在进击随从上更常见",
   "gifts.note.deathrattleOnly": "仅亡语随从",

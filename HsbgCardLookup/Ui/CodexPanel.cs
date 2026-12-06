@@ -35,7 +35,9 @@ namespace HsbgCardLookup.Ui
     {
         private const double RefW = 436, RefH = 492;   // expanded, at 1080p
         private const double FoldD = 42;               // the folded disc
-        private const int PageSize = 11;   // what the list viewport holds; the overlay can't scroll reliably
+        // What the list viewport holds; the overlay can't scroll reliably. Gift rows carry a second line
+        // (their offering condition), so they are taller and fit fewer.
+        private int PageSize => _tab == 0 ? 8 : 11;
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
         private static readonly Brush RowBg = Frozen(UiKit.RowBg);
@@ -70,6 +72,7 @@ namespace HsbgCardLookup.Ui
             // thumbnail there would be the same red gem 43 times — the unlock turn is the useful badge.
             public string Name;
             public string Badge;
+            public string Sub;        // second line: the gift's offering condition (tribe / keyword / exclusion)
             public string TipText;
         }
 
@@ -247,7 +250,12 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.7 }
             };
             Tip.Set(b, Strings.T("codex.open"));
-            b.MouseLeftButtonUp += (s2, e) => { e.Handled = true; Toggle(); };
+            b.MouseLeftButtonUp += (s2, e) =>
+            {
+                if (_arrange.Arranging) return;      // an arrange press only moves the disc
+                e.Handled = true;
+                Toggle();
+            };
             return b;
         }
 
@@ -276,7 +284,12 @@ namespace HsbgCardLookup.Ui
                 }
             };
             Tip.Set(close, Strings.T("codex.fold"));
-            close.MouseLeftButtonUp += (a, b) => { b.Handled = true; Toggle(); };
+            close.MouseLeftButtonUp += (a, b) =>
+            {
+                if (_arrange.Arranging) return;
+                b.Handled = true;
+                Toggle();
+            };
 
             var headText = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             headText.Children.Add(title);
@@ -307,6 +320,7 @@ namespace HsbgCardLookup.Ui
                 };
                 t.MouseLeftButtonUp += (a, b) =>
                 {
+                    if (_arrange.Arranging) return;
                     b.Handled = true;
                     if (_tab == index) return;
                     OpenTab(index);   // rebuilds the content, which re-creates the tabs and their state
@@ -324,9 +338,11 @@ namespace HsbgCardLookup.Ui
             };
             var scroll = new ScrollViewer
             {
-                Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = (RefH - 132) * s,
+                // Room for the section header plus PageSize rows at their tallest (a gift row carries a
+                // second line, ~39px at 1080p); a short viewport silently ate the last row.
+                MaxHeight = (RefH - 104) * s,
                 Width = (RefW - 22) * s   // a StackPanel sizes to its widest child: pin the list column
             };
 
@@ -373,6 +389,7 @@ namespace HsbgCardLookup.Ui
             };
             b.MouseLeftButtonUp += (a, e) =>
             {
+                if (_arrange.Arranging) return;
                 e.Handled = true;
                 int pages = PageCount();
                 int p = _page + step;
@@ -400,28 +417,57 @@ namespace HsbgCardLookup.Ui
                 }
             }
             catch (Exception ex) { _log?.Invoke("codex: collect failed: " + ex.Message); }
+            Paginate();
         }
 
-        // Every Dark Gift with the turn window it can be offered in: what a player plans around at
-        // turn 1, long before the button exists.
+        // Section headers are headings, not rows: a page holds PageSize ROWS plus whatever header starts
+        // it. Counting the header as one of the rows made page 1 one row short and the panel jump height.
+        private readonly List<int> _pageStarts = new List<int>();
+
+        private void Paginate()
+        {
+            _pageStarts.Clear();
+            int i = 0;
+            while (i < _entries.Count)
+            {
+                _pageStarts.Add(i);
+                int rows = 0;
+                while (i < _entries.Count && rows < PageSize)
+                {
+                    if (_entries[i].Section != null) { i++; continue; }
+                    rows++; i++;
+                }
+            }
+            if (_page >= _pageStarts.Count) _page = Math.Max(0, _pageStarts.Count - 1);
+        }
+
+        // Every Dark Gift with the turn window it can be offered in and the minions it can land on:
+        // what a player plans around at turn 1, long before the button exists. The window is data
+        // (darkGiftMinTurn/MaxTurn); the condition is the rules metadata behind each gift — the tribe it
+        // is limited to, the keyword the minion must have, or the creatures it never appears on.
         private void CollectGifts()
         {
             var gifts = DarkGifts.Resolve(_store);
             _entries.Add(new Entry { Section = Strings.T("codex.section.gifts") });
             foreach (var g in gifts.OrderBy(g => g.MinTurn).ThenBy(g => g.DisplayName, SearchEngine.NameComparer))
+            {
+                string note = string.IsNullOrEmpty(g.Note) ? null : Strings.T(g.Note);
                 _entries.Add(new Entry
                 {
                     Name = g.DisplayName,
                     Badge = "T" + g.MinTurn,
-                    Right = TurnWindow(g) == "T" + g.MinTurn ? null : TurnWindow(g),
-                    TipText = g.DisplayText
+                    Right = WindowRight(g),
+                    Sub = note ?? Strings.T("gifts.note.anyMinion"),
+                    TipText = note != null ? note + " — " + g.DisplayText : g.DisplayText
                 });
+            }
         }
 
-        private static string TurnWindow(DarkGift g)
+        /// <summary>The window, only when it says something the T-badge does not: "T3+" or "T3–T5".</summary>
+        private static string WindowRight(DarkGift g)
         {
-            string min = "T" + g.MinTurn;
-            return g.MaxTurn.HasValue ? min + "–T" + g.MaxTurn.Value : min + "+";
+            if (!g.MaxTurn.HasValue) return "T" + g.MinTurn + "+";
+            return g.MaxTurn.Value == g.MinTurn ? null : "T" + g.MinTurn + "–T" + g.MaxTurn.Value;
         }
 
         private void CollectTrinkets()
@@ -492,7 +538,7 @@ namespace HsbgCardLookup.Ui
 
         private int PageCount()
         {
-            int n = (_entries.Count + PageSize - 1) / PageSize;
+            int n = _pageStarts.Count;
             return n < 1 ? 1 : n;
         }
 
@@ -501,8 +547,9 @@ namespace HsbgCardLookup.Ui
             if (_list == null) return;
             _list.Children.Clear();
             double s = Scale();
-            int start = _page * PageSize;
-            for (int i = start; i < _entries.Count && i < start + PageSize; i++)
+            int start = _pageStarts.Count > 0 ? _pageStarts[Math.Min(_page, _pageStarts.Count - 1)] : 0;
+            int end = _pageStarts.Count > _page + 1 ? _pageStarts[_page + 1] : _entries.Count;
+            for (int i = start; i < end && i < _entries.Count; i++)
             {
                 var e = _entries[i];
                 _list.Children.Add(e.Section != null ? SectionHeader(e.Section, s) : Row(e, s));
@@ -553,9 +600,23 @@ namespace HsbgCardLookup.Ui
                 Foreground = UiKit.TextPrimary, FontSize = 12.5 * s,
                 VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
             };
-            Grid.SetColumn(name, 1);
-            grid.Children.Add(name);
-            if (!string.IsNullOrEmpty(e.Right) && card != null)
+            // A second line carries the offering condition (gifts only). Kept beside the name so the two
+            // read as one entry, and the row's own tooltip repeats it for the effects that are long.
+            FrameworkElement label = name;
+            if (!string.IsNullOrEmpty(e.Sub))
+            {
+                var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                col.Children.Add(name);
+                col.Children.Add(new TextBlock
+                {
+                    Text = e.Sub, Foreground = UiKit.TextMuted, FontSize = 9.8 * s,
+                    TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1.5 * s, 0, 0)
+                });
+                label = col;
+            }
+            Grid.SetColumn(label, 1);
+            grid.Children.Add(label);
+            if (!string.IsNullOrEmpty(e.Right))
             {
                 var right = new TextBlock
                 {
@@ -581,6 +642,7 @@ namespace HsbgCardLookup.Ui
                 var captured = card;
                 row.MouseLeftButtonUp += (a, b) =>
                 {
+                    if (_arrange.Arranging) return;
                     b.Handled = true;
                     try { _open?.Invoke(captured); } catch { }
                 };

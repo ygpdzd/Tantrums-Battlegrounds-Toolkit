@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "jedna oferta gwarantowana: {0} (twój przeważający rodzaj)",
   "gifts.header.mostCommonType": "jedna oferta będzie twojego przeważającego rodzaju",
   "gifts.header.fromTurn6": "od 6. tury jedna oferta jest twojego przeważającego rodzaju",
+  "gifts.note.anyMinion": "Dowolny stronnik",
   "gifts.note.spellcraftOnly": "tylko stronnicy z Czarodziełem",
   "gifts.note.moreOftenOnRally": "częściej na stronnikach z Natchnieniem",
   "gifts.note.deathrattleOnly": "tylko stronnicy z Agonią",

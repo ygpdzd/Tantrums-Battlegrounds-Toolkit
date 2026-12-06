@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "une offre garantie : {0} (votre type dominant)",
   "gifts.header.mostCommonType": "une offre sera de votre type le plus courant",
   "gifts.header.fromTurn6": "à partir du tour 6, une offre est de votre type le plus courant",
+  "gifts.note.anyMinion": "N'importe quel serviteur",
   "gifts.note.spellcraftOnly": "serviteurs Sorcellerie uniquement",
   "gifts.note.moreOftenOnRally": "plus souvent sur les serviteurs Ralliement",
   "gifts.note.deathrattleOnly": "serviteurs Râle d’agonie uniquement",

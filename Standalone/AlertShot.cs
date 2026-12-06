@@ -49,7 +49,9 @@ namespace Toolkit.Standalone
             {
                 PluginConfig.DataDirOverride = Shared.DataDir;
                 var store = new HsbgCardLookup.Data.CardStore(); store.Load();
-                HsbgCardLookup.Localization.Strings.SetLocale(null);
+                // --lang <web code> renders the shot in that language (dev only; the real host follows the game).
+                int li = Array.IndexOf(args, "--lang");
+                HsbgCardLookup.Localization.Strings.SetLocale(li >= 0 && li + 1 < args.Length ? args[li + 1] : null);
                 log.Add("cards: " + store.LoadInfo);
 
                 var config = new PluginConfig();

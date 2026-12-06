@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "การันตีหนึ่งตัวเลือก: {0} (ประเภทที่คุณมีมากที่สุด)",
   "gifts.header.mostCommonType": "หนึ่งตัวเลือกจะเป็นประเภทที่คุณมีมากที่สุด",
   "gifts.header.fromTurn6": "ตั้งแต่เทิร์นที่ 6 หนึ่งตัวเลือกจะเป็นประเภทที่คุณมีมากที่สุด",
+  "gifts.note.anyMinion": "มิเนียนใดก็ได้",
   "gifts.note.spellcraftOnly": "เฉพาะมินเนี่ยนที่มีเสกอาคม",
   "gifts.note.moreOftenOnRally": "พบบ่อยขึ้นในมินเนี่ยนที่มีปลุกใจ",
   "gifts.note.deathrattleOnly": "เฉพาะมินเนี่ยนที่มีเสียงสุดท้าย",

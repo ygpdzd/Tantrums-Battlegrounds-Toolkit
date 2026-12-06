@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "선택지 하나 보장: {0} (내 최다 유형)",
   "gifts.header.mostCommonType": "선택지 하나는 내 최다 하수인 유형으로 나옵니다",
   "gifts.header.fromTurn6": "6턴부터 선택지 하나는 내 최다 하수인 유형으로 나옵니다",
+  "gifts.note.anyMinion": "아무 하수인",
   "gifts.note.spellcraftOnly": "주문제작 하수인 전용",
   "gifts.note.moreOftenOnRally": "집결 하수인에게 더 자주",
   "gifts.note.deathrattleOnly": "죽음의 메아리 하수인 전용",

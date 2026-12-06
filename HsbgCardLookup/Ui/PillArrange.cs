@@ -69,7 +69,15 @@ namespace HsbgCardLookup.Ui
                 Cursor = Cursors.SizeNESW, Child = arrow, Visibility = Visibility.Collapsed
             };
             _handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; Begin(true, e); };
-            root.MouseLeftButtonDown += (s, e) => { if (!_arranging) return; e.Handled = true; Begin(false, e); };
+            // Tunnel, not bubble: the codex panel's body is a ScrollViewer, and a ScrollViewer handles
+            // MouseLeftButtonDown for itself (focus + capture), so a bubbling handler on the root never
+            // ran and that panel could not be moved. Preview reaches the root before any child.
+            root.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                if (!_arranging || e.ChangedButton != MouseButton.Left) return;
+                e.Handled = true;
+                Begin(false, e);
+            };
             canvas.Children.Add(_handle);
             try { HostServices.Overlay?.SetHitTestVisible(_handle); } catch { }
         }

@@ -8,6 +8,7 @@
   "gifts.header.guaranteedType": "one offer guaranteed: {0} (your top type)",
   "gifts.header.mostCommonType": "one offer will be your most common type",
   "gifts.header.fromTurn6": "from turn 6, one offer is your most common type",
+  "gifts.note.anyMinion": "Any minion",
   "gifts.note.spellcraftOnly": "Spellcraft minions only",
   "gifts.note.moreOftenOnRally": "more often on Rally minions",
   "gifts.note.deathrattleOnly": "Deathrattle minions only",
