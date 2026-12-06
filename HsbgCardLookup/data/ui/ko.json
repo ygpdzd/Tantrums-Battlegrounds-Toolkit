@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "상점 알림",
   "settings.cardSearch.arrangeAlert": "위치",
   "codex.open": "어둠의 선물, 장신구, 변칙, 시간의 뒤틀림 조회",
+  "codex.dragTip": "제목 표시줄을 끌어 패널을 이동",
   "codex.fold": "패널 접기",
   "codex.title": "미리 확인",
   "codex.hint": "경기 없이도 가능",

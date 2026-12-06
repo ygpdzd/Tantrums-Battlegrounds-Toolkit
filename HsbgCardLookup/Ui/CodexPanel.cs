@@ -33,13 +33,16 @@ namespace HsbgCardLookup.Ui
     /// </summary>
     public sealed class CodexPanel
     {
-        private const double RefW = 436, RefH = 492;   // expanded, at 1080p
-        private const double FoldD = 42;               // the folded disc
+        private const double RefW = 420, RefH = 500;   // expanded, at 1080p
+        private const double FoldD = 46;               // the folded disc
         // What the list viewport holds; the overlay can't scroll reliably. Gift rows carry a second line
         // (their offering condition), so they are taller and fit fewer.
         private int PageSize => _tab == 0 ? 8 : 11;
 
-        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
+        // A touch of gradient reads as a panel over the game board; a flat fill of the same colour can
+        // vanish against a dark fight scene, which is what "I can't see anything" looked like.
+        private static readonly Brush PanelBg = FrozenGradient(
+            Color.FromArgb(0xF7, 0x17, 0x1D, 0x2A), Color.FromArgb(0xF7, 0x0A, 0x0D, 0x14));
         private static readonly Brush RowBg = Frozen(UiKit.RowBg);
         private static readonly Brush RowHover = Frozen(UiKit.RowBgHover);
         private static readonly Brush GoldBrush = Frozen(UiKit.Accent);
@@ -62,6 +65,7 @@ namespace HsbgCardLookup.Ui
         private TextBlock _turnText;
         private int _page;
         private StackPanel _list;
+        private ScrollViewer _scroll;
         private TextBlock _pager;
         private readonly List<Border> _tabs = new List<Border>();
         private readonly List<Entry> _entries = new List<Entry>();
@@ -266,10 +270,34 @@ namespace HsbgCardLookup.Ui
         private void SetContent()
         {
             if (_host == null) return;
-            _list = null; _pager = null; _tabs.Clear();
+            _scaleCache = null;      // the content is rebuilt at the current size/settings
+            _list = null; _scroll = null; _pager = null; _tabs.Clear();
             _host.Child = _expanded ? BuildExpanded() : BuildCollapsed();
             _host.Width = double.NaN; _host.Height = double.NaN;   // let it re-measure the new content
             RenderPage();
+        }
+
+        /// <summary>Six dots in two columns: the mark that says "this title bar moves the panel".</summary>
+        private static FrameworkElement Grip(double s)
+        {
+            var g = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 7 * s, 0)
+            };
+            double dot = Math.Max(2, 2.4 * s), gapY = Math.Max(2, 2.2 * s);
+            for (int col = 0; col < 2; col++)
+            {
+                var column = new StackPanel { Margin = new Thickness(col == 0 ? 0 : gapY, 0, 0, 0) };
+                for (int i = 0; i < 3; i++)
+                    column.Children.Add(new Border
+                    {
+                        Width = dot, Height = dot, CornerRadius = new CornerRadius(dot / 2),
+                        Background = UiKit.TextMuted, Margin = new Thickness(0, i == 0 ? 0 : gapY, 0, 0)
+                    });
+                g.Children.Add(column);
+            }
+            return g;
         }
 
         private FrameworkElement BuildCollapsed()
@@ -277,20 +305,29 @@ namespace HsbgCardLookup.Ui
             double s = Scale(), d = FoldD * s;
             var glyph = new TextBlock
             {
-                Text = "☰", Foreground = GoldBrush, FontSize = 17 * s, FontWeight = FontWeights.Bold,
+                Text = "☰", Foreground = GoldBrush, FontSize = F(18, 15),
+                FontWeight = FontWeights.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             var b = new Border
             {
                 Width = d, Height = d, CornerRadius = new CornerRadius(d / 2),
-                Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
+                Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1.5),
                 Child = glyph, Cursor = Cursors.Hand,
-                Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.7 }
+                Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Opacity = 0.8 }
             };
             Tip.Set(b, Strings.T("codex.open"));
+            // Drag the disc straight away: the panel is on screen for a whole match, and moving it
+            // should not need a trip through the settings window. A press that never moves falls
+            // through to the click below, which opens the panel.
+            b.MouseLeftButtonDown += (s2, e) =>
+            {
+                if (_arrange.Arranging) return;
+                if (_arrange.BeginAlways(e)) e.Handled = true;
+            };
             b.MouseLeftButtonUp += (s2, e) =>
             {
-                if (_arrange.Arranging) return;      // an arrange press only moves the disc
+                if (_arrange.Arranging || _arrange.JustDragged) return;   // an arrange press / a move only
                 e.Handled = true;
                 Toggle();
             };
@@ -303,33 +340,37 @@ namespace HsbgCardLookup.Ui
 
             var title = new TextBlock
             {
-                Text = Strings.T("codex.title"), Foreground = UiKit.TextPrimary, FontSize = 15 * s,
+                Text = Strings.T("codex.title"), Foreground = UiKit.TextPrimary, FontSize = F(15.5, 13),
                 FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center
             };
             var hint = new TextBlock
             {
-                Text = Strings.T("codex.hint"), Foreground = UiKit.TextMuted, FontSize = 10.5 * s,
+                Text = Strings.T("codex.hint"), Foreground = UiKit.TextMuted, FontSize = F(10.5, 9.5),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8 * s, 0, 0, 0)
             };
+            double closeSide = Math.Max(20, 20 * s);
             var close = new Border
             {
-                Width = 20 * s, Height = 20 * s, CornerRadius = new CornerRadius(4 * s), Cursor = Cursors.Hand,
+                Width = closeSide, Height = closeSide, CornerRadius = new CornerRadius(4 * s), Cursor = Cursors.Hand,
                 Background = Brushes.Transparent,
                 Child = new TextBlock
                 {
-                    Text = "✕", Foreground = UiKit.TextMuted, FontSize = 12 * s,
+                    Text = "✕", Foreground = UiKit.TextMuted, FontSize = Math.Max(11, 12 * s),
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
             Tip.Set(close, Strings.T("codex.fold"));
             close.MouseLeftButtonUp += (a, b) =>
             {
-                if (_arrange.Arranging) return;
+                if (_arrange.Arranging || _arrange.JustDragged) return;
                 b.Handled = true;
                 Toggle();
             };
+            // The close button is not part of the title bar's drag: a press here must reach it.
+            close.PreviewMouseLeftButtonDown += (a, b) => b.Handled = true;
 
             var headText = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            headText.Children.Add(Grip(s));
             headText.Children.Add(title);
             headText.Children.Add(hint);
             var head = new Grid();
@@ -338,6 +379,15 @@ namespace HsbgCardLookup.Ui
             head.Children.Add(headText);
             Grid.SetColumn(close, 1);
             head.Children.Add(close);
+            // The title bar is the panel's handle: drag it to move the panel at any time, not only from
+            // the settings window's arrange session. The grip on the left says so.
+            Tip.Set(head, Strings.T("codex.dragTip"));
+            head.Cursor = Cursors.SizeAll;
+            head.MouseLeftButtonDown += (a, b) =>
+            {
+                if (_arrange.Arranging) return;
+                if (_arrange.BeginAlways(b)) b.Handled = true;
+            };
 
             // The four things worth looking up before the game offers them.
             var tabRow = new UniformGrid { Rows = 1, Columns = 4, Margin = new Thickness(0, 8 * s, 0, 6 * s) };
@@ -352,7 +402,7 @@ namespace HsbgCardLookup.Ui
                     Cursor = Cursors.Hand,
                     Child = new TextBlock
                     {
-                        Text = Strings.T(keys[i]), FontSize = 11.5 * s, HorizontalAlignment = HorizontalAlignment.Center,
+                        Text = Strings.T(keys[i]), FontSize = F(11.5, 10.5), HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center
                     }
                 };
@@ -372,22 +422,24 @@ namespace HsbgCardLookup.Ui
             {
                 Background = PanelBg, BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10 * s), Padding = new Thickness(10 * s, 8 * s, 10 * s, 8 * s),
-                Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.75 }
+                Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.8 }
             };
-            var scroll = new ScrollViewer
+            _scroll = new ScrollViewer
             {
                 Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 // Room for the section header plus PageSize rows at their tallest (a gift row carries a
-                // second line, ~39px at 1080p); a short viewport silently ate the last row.
+                // second line, ~39px at 1080p); a short viewport silently ate the last row. Layout()
+                // lowers it again when the game window is shorter than the panel would like.
                 MaxHeight = (RefH - 104) * s,
                 Width = (RefW - 22) * s   // a StackPanel sizes to its widest child: pin the list column
             };
+            var scroll = _scroll;
 
             // Pager: the lists can be long (393 trinkets), and a page is 40 rows of real elements.
             _pager = new TextBlock
             {
-                Foreground = UiKit.TextMuted, FontSize = 10.5 * s, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = UiKit.TextMuted, FontSize = F(10.5, 9.5), VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
             var prev = PageButton("‹", s, -1);
@@ -428,7 +480,7 @@ namespace HsbgCardLookup.Ui
                 Background = Frozen(UiKit.RowBg),
                 Child = new TextBlock
                 {
-                    Text = glyph, Foreground = UiKit.TextSecondary, FontSize = 13 * s,
+                    Text = glyph, Foreground = UiKit.TextSecondary, FontSize = F(13, 12),
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
@@ -454,13 +506,13 @@ namespace HsbgCardLookup.Ui
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4 * s) };
             row.Children.Add(new TextBlock
             {
-                Text = Strings.T("codex.turn.label"), Foreground = UiKit.TextMuted, FontSize = 9.8 * s,
+                Text = Strings.T("codex.turn.label"), Foreground = UiKit.TextMuted, FontSize = F(9.8, 9),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6 * s, 0)
             });
             row.Children.Add(TurnStep("‹", s, -1));
             _turnText = new TextBlock
             {
-                Text = TurnLabel(), Foreground = GoldBrush, FontSize = 10.8 * s, FontWeight = FontWeights.Bold,
+                Text = TurnLabel(), Foreground = GoldBrush, FontSize = F(10.8, 10), FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center, MinWidth = 70 * s, TextAlignment = TextAlignment.Center
             };
             row.Children.Add(_turnText);
@@ -475,7 +527,7 @@ namespace HsbgCardLookup.Ui
                 BorderBrush = all ? GoldBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
                 Child = new TextBlock
                 {
-                    Text = Strings.T("codex.turn.all"), FontSize = 9.8 * s,
+                    Text = Strings.T("codex.turn.all"), FontSize = F(9.8, 9),
                     Foreground = all ? GoldBrush : UiKit.TextSecondary
                 }
             };
@@ -498,7 +550,7 @@ namespace HsbgCardLookup.Ui
                 Background = Frozen(UiKit.RowBg),
                 Child = new TextBlock
                 {
-                    Text = glyph, Foreground = UiKit.TextSecondary, FontSize = 11 * s,
+                    Text = glyph, Foreground = UiKit.TextSecondary, FontSize = F(11, 10),
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
@@ -556,7 +608,7 @@ namespace HsbgCardLookup.Ui
                     BorderBrush = on ? GoldBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
                     Child = new TextBlock
                     {
-                        Text = Strings.T(FilterLabels[i]), FontSize = 9.8 * s,
+                        Text = Strings.T(FilterLabels[i]), FontSize = F(9.8, 9),
                         Foreground = on ? GoldBrush : UiKit.TextSecondary
                     }
                 };
@@ -773,7 +825,7 @@ namespace HsbgCardLookup.Ui
             if (_entries.Count == 0)
                 _list.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("codex.empty"), Foreground = UiKit.TextMuted, FontSize = 11.5 * s,
+                    Text = Strings.T("codex.empty"), Foreground = UiKit.TextMuted, FontSize = F(11.5, 10.5),
                     Margin = new Thickness(2 * s, 6 * s, 0, 6 * s)
                 });
             if (_pager != null) _pager.Text = Strings.F("codex.page", _page + 1, PageCount());
@@ -781,7 +833,7 @@ namespace HsbgCardLookup.Ui
 
         private FrameworkElement SectionHeader(string text, double s) => new TextBlock
         {
-            Text = text, Foreground = GoldBrush, FontSize = 11 * s, FontWeight = FontWeights.Bold,
+            Text = text, Foreground = GoldBrush, FontSize = F(11, 10), FontWeight = FontWeights.Bold,
             Margin = new Thickness(2 * s, _list.Children.Count == 0 ? 0 : 8 * s, 0, 4 * s)
         };
 
@@ -801,7 +853,7 @@ namespace HsbgCardLookup.Ui
                     Background = Frozen(UiKit.FieldBg), BorderBrush = GoldBrush, BorderThickness = new Thickness(1),
                     Child = new TextBlock
                     {
-                        Text = e.Badge, Foreground = GoldBrush, FontSize = 9.5 * s,
+                        Text = e.Badge, Foreground = GoldBrush, FontSize = F(9.5, 8.5),
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                     }
                 };
@@ -813,7 +865,7 @@ namespace HsbgCardLookup.Ui
             var name = new TextBlock
             {
                 Text = !string.IsNullOrEmpty(e.Name) ? e.Name : card != null ? card.DisplayName : "",
-                Foreground = UiKit.TextPrimary, FontSize = 12.5 * s,
+                Foreground = UiKit.TextPrimary, FontSize = F(12.5, 11.5),
                 VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
             };
             // A second line carries the offering condition (gifts only). Kept beside the name so the two
@@ -825,7 +877,7 @@ namespace HsbgCardLookup.Ui
                 col.Children.Add(name);
                 col.Children.Add(new TextBlock
                 {
-                    Text = e.Sub, Foreground = UiKit.TextMuted, FontSize = 9.8 * s,
+                    Text = e.Sub, Foreground = UiKit.TextMuted, FontSize = F(9.8, 9),
                     TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1.5 * s, 0, 0)
                 });
                 label = col;
@@ -836,7 +888,7 @@ namespace HsbgCardLookup.Ui
             {
                 var right = new TextBlock
                 {
-                    Text = e.Right, Foreground = UiKit.TextMuted, FontSize = 10.5 * s,
+                    Text = e.Right, Foreground = UiKit.TextMuted, FontSize = F(10.5, 9.5),
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6 * s, 0, 2 * s, 0)
                 };
                 Grid.SetColumn(right, 2);
@@ -892,6 +944,18 @@ namespace HsbgCardLookup.Ui
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
 
+            _scaleCache = null;      // the game window (or the arrange size) may have changed
+            double s = Scale();
+
+            // The list takes what is left of the window, never more: on a short client the fixed
+            // chrome would otherwise push the last row under the pager and off the bottom edge.
+            if (_scroll != null)
+            {
+                double room = ch * 0.80 - 112 * s;
+                _scroll.MaxHeight = Math.Max(120, Math.Min((RefH - 104) * s, room));
+                _scroll.Width = (RefW - 22) * s;
+            }
+
             // Measure the CONTENT: the host is Collapsed until its first Reveal, and a collapsed
             // element measures to nothing (that is how the tracked-shop strip once ended up at NaN).
             var content = _host.Child as FrameworkElement;
@@ -909,18 +973,54 @@ namespace HsbgCardLookup.Ui
                 var r = PillArrange.RectAt(p, cw, ch, w, h);
                 left = r.Left; top = r.Top;
             }
-            Canvas.SetLeft(_host, Math.Max(0, left));
-            Canvas.SetTop(_host, Math.Max(0, top));
+            // Keep it whole on screen even at its default spot: Math.Max(0, NaN) is still NaN, and a
+            // panel parked past the edge reads to the user as "it isn't there".
+            if (double.IsNaN(left) || double.IsNaN(top)) { left = cw - w - 24; top = ch * 0.12; }
+            left = Math.Max(0, Math.Min(left, Math.Max(0, cw - w)));
+            top = Math.Max(0, Math.Min(top, Math.Max(0, ch - h)));
+            Canvas.SetLeft(_host, left);
+            Canvas.SetTop(_host, top);
             _arrange.PlaceHandle(left, top, w);
+            LogPlacement(cw, ch, s, w, h, left, top);
         }
 
-        private static double Scale()
+        // One line per change, not per tick: this is what makes a "nothing on screen" report readable.
+        private string _lastPlacement;
+        private void LogPlacement(double cw, double ch, double s, double w, double h, double left, double top)
         {
+            string line = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "codex: canvas {0:0}x{1:0} scale {2:0.00} panel {3:0}x{4:0} at {5:0},{6:0} ({7})",
+                cw, ch, s, w, h, left, top, _expanded ? "open" : "folded");
+            if (line == _lastPlacement) return;
+            _lastPlacement = line;
+            _log?.Invoke(line);
+        }
+
+        // The panel is drawn in DIPs on top of the game, so its size follows the game window's height
+        // in DIPs — but only down to 0.85: below that the 10px condition line was unreadable on a
+        // high-DPI screen, which reads as "the panel is empty". The arrange arrow's size factor is
+        // applied on top, so dragging the handle actually resizes this panel (it used to be ignored).
+        private double? _scaleCache;
+        private double Scale()
+        {
+            if (_scaleCache.HasValue) return _scaleCache.Value;
             var rect = HostServices.Overlay?.HearthstoneRect();
             double h = rect.HasValue && rect.Value.Height > 0 ? rect.Value.Height : 1080;
-            return Math.Max(0.7, Math.Min(1.8, h / 1080.0));
+            double baseS = Math.Max(0.85, Math.Min(1.35, h / 1080.0));
+            double s = baseS * PillArrange.UserScale(_config.CodexHud);
+            _scaleCache = Math.Max(0.6, Math.Min(2.4, s));
+            return _scaleCache.Value;
         }
 
+        /// <summary>A font size that never falls below <paramref name="floor"/> DIPs, whatever the scale.</summary>
+        private double F(double dip, double floor) => Math.Max(floor, dip * Scale());
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+        private static Brush FrozenGradient(Color top, Color bottom)
+        {
+            var b = new LinearGradientBrush(top, bottom, 90);
+            b.Freeze();
+            return b;
+        }
     }
 }

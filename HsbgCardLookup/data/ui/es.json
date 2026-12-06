@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "aviso de la tienda",
   "settings.cardSearch.arrangeAlert": "Posición",
   "codex.open": "Consultar Dones siniestros, abalorios, anomalías y Distorsión",
+  "codex.dragTip": "Arrastra la barra de título para mover el panel",
   "codex.fold": "Plegar el panel",
   "codex.title": "Planifica antes",
   "codex.hint": "funciona sin partida",

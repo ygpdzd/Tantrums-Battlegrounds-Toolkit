@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "แถบแจ้งเตือนร้านค้า",
   "settings.cardSearch.arrangeAlert": "ตำแหน่ง",
   "codex.open": "ดูของขวัญพลังมืด เครื่องประดับ ความผิดปกติ และการบิดเวลา",
+  "codex.dragTip": "ลากแถบชื่อเพื่อย้ายแผง",
   "codex.fold": "พับแผง",
   "codex.title": "วางแผนล่วงหน้า",
   "codex.hint": "ใช้ได้แม้ไม่มีเกม",

@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "店舗アラート",
   "settings.cardSearch.arrangeAlert": "配置",
   "codex.open": "悪夢の恵み・トリンケット・異常・時の歪みを調べる",
+  "codex.dragTip": "タイトルバーをドラッグしてパネルを移動",
   "codex.fold": "パネルを閉じる",
   "codex.title": "先回りして確認",
   "codex.hint": "試合なしでも使えます",

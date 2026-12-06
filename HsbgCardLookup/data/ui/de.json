@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "Laden-Warnleiste",
   "settings.cardSearch.arrangeAlert": "Position",
   "codex.open": "Dunkle Gaben, Anhänger, Anomalien und Zeitwirbel nachschlagen",
+  "codex.dragTip": "Titelleiste ziehen, um das Fenster zu verschieben",
   "codex.fold": "Panel einklappen",
   "codex.title": "Vorausplanen",
   "codex.hint": "geht auch ohne Partie",

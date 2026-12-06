@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "pasek powiadomień sklepu",
   "settings.cardSearch.arrangeAlert": "Pozycja",
   "codex.open": "Sprawdź Mroczne dary, drobiazgi, anomalie i Zakrzywienie czasu",
+  "codex.dragTip": "Przeciągnij pasek tytułu, aby przesunąć panel",
   "codex.fold": "Zwiń panel",
   "codex.title": "Zaplanuj wcześniej",
   "codex.hint": "działa bez partii",

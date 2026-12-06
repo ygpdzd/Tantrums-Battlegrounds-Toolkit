@@ -42,6 +42,13 @@ namespace HsbgCardLookup.Ui
 
         public bool Arranging => _arranging;
 
+        // A drag just ended: a click that lands on the pill right after a move must not also fire it.
+        // The low-level hook sees the button-up before WPF does, so the pill's own click handler asks
+        // this instead of guessing from mouse state.
+        private int _endedAt;
+        public bool JustDragged => !_dragging && !_resizing && _moved &&
+                                   unchecked(Environment.TickCount - _endedAt) < 350;
+
         /// <summary>The pill's size factor from a placement (1 when it was never arranged).</summary>
         internal static double UserScale(HudPlacement p) =>
             p != null && p.Set && p.WF > 0 ? Clamp(p.WF, MinScale, MaxScale) : 1;
@@ -117,12 +124,24 @@ namespace HsbgCardLookup.Ui
 
         private void Begin(bool resize, MouseButtonEventArgs e)
         {
+            if (_arranging) BeginDrag(e, resize);
+        }
+
+        /// <summary>
+        /// Move the pill from a grip that is always live (a panel's title bar), with no arrange session:
+        /// a panel the user keeps on screen all match should move when they drag it, not only from the
+        /// settings window. The drag then persists the same way an arranged one does.
+        /// </summary>
+        public bool BeginAlways(MouseButtonEventArgs e) => BeginDrag(e, false);
+
+        private bool BeginDrag(MouseButtonEventArgs e, bool resize)
+        {
             var canvas = HostServices.Overlay?.Canvas;
-            if (!_arranging || _dragging || _resizing || canvas == null || _root == null) return;
+            if (_dragging || _resizing || canvas == null || _root == null) return false;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             double left = Canvas.GetLeft(_root), top = Canvas.GetTop(_root);
-            if (cw <= 0 || ch <= 0 || double.IsNaN(left) || double.IsNaN(top)) return;
-            try { _startCursor = e.GetPosition(canvas); } catch { return; }
+            if (cw <= 0 || ch <= 0 || double.IsNaN(left) || double.IsNaN(top)) return false;
+            try { _startCursor = e.GetPosition(canvas); } catch { return false; }
 
             var p = _placement();
             _oldSet = p.Set; _oldX = p.XF; _oldY = p.YF; _oldW = p.WF;
@@ -134,6 +153,7 @@ namespace HsbgCardLookup.Ui
 
             _moved = false; _dragging = !resize; _resizing = resize;
             InstallHook();
+            return true;
         }
 
         private void OnMove()
@@ -166,6 +186,7 @@ namespace HsbgCardLookup.Ui
             if (!_dragging && !_resizing) return;
             _dragging = _resizing = false;
             RemoveHook();
+            _endedAt = Environment.TickCount;
             var p = _placement();
             var canvas = HostServices.Overlay?.Canvas;
             if (!persist || !_moved || canvas == null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0 || _root == null)

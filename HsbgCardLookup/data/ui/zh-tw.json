@@ -688,6 +688,7 @@
   "arrange.target.trackedShopAlert": "商店提示條",
   "settings.cardSearch.arrangeAlert": "調整位置",
   "codex.open": "查詢黑暗贈禮、飾品、異常、時空扭曲",
+  "codex.dragTip": "按住標題列可拖動面板",
   "codex.fold": "收合面板",
   "codex.title": "提前查",
   "codex.hint": "不開打也能查",
