@@ -104,6 +104,7 @@
     <Compile Include="Data\TribeTally.cs" />
     <Compile Include="Ui\TribeIcons.cs" />
     <Compile Include="Game\DarkGifts.cs" />
+    <Compile Include="Game\DarkGiftZh.cs" />
     <Compile Include="Game\DarkGiftWatcher.cs" />
     <Compile Include="Ui\DarkGiftPanel.cs" />
     <Compile Include="Ui\DarkGiftMarker.cs" />
@@ -225,6 +226,10 @@
     </None>
     <!-- Per-language search words + filter labels (tools\gen-locale-terms.js, from the site's terms table). -->
     <None Include="data\locale-terms.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- Chinese name / condition / effect for the Dark Gifts (turn windows still come from the data). -->
+    <None Include="data\dark-gifts.zh.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="data\locale-terms.ui.json">

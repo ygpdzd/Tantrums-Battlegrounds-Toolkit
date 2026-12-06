@@ -487,7 +487,9 @@ namespace HsbgCardLookup.Game
                 var row = new DarkGiftPanel.Row
                 {
                     Name = gft.DisplayName, Text = gft.DisplayText,                  // the card language (English when the site has none)
-                    Note = gft.Note == null ? null : Strings.T(gft.Note),            // the plugin language
+                    // The Chinese table ships a ready condition line; otherwise the catalog key is resolved.
+                    Note = !string.IsNullOrEmpty(gft.CondText) ? gft.CondText
+                         : gft.Note == null ? null : Strings.T(gft.Note),            // the plugin language
                     Current = cur, Emph = emph, Card = gft.Card
                 };
                 if (cur) current.Add(row);

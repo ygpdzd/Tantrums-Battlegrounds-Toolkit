@@ -20,6 +20,9 @@ namespace HsbgCardLookup.Game
         public string DisplayName;  // what the panel shows: the card language's name when the site has one, else Name
         public string DisplayText;  // likewise for the effect text
         public string Note;      // short offering-condition note as a Strings catalog key ("gifts.note.…"), or null
+        /// <summary>Already-translated condition line, when an override table supplied one (Chinese). Takes
+        /// precedence over <see cref="Note"/>, which is a catalog key resolved at draw time.</summary>
+        public string CondText;
         public string TribeOnly; // offerable only on this tribe (e.g. "Quilboar"), or null
         public bool TypedOnly;   // offerable only on minions WITH a type
         // Positive per-minion requirement the host must satisfy (drives the guaranteed-tribe pool
@@ -89,6 +92,7 @@ namespace HsbgCardLookup.Game
                     outp.Sort((a, b) => a.MinTurn != b.MinTurn
                         ? a.MinTurn.CompareTo(b.MinTurn)
                         : Search.SearchEngine.NameComparer.Compare(a.DisplayName, b.DisplayName));
+                    DarkGiftZh.Apply(outp);   // Chinese names/conditions, when the UI language is Chinese
                     return outp;
                 }
             }

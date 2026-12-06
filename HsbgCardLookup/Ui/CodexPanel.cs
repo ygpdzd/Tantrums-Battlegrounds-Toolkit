@@ -57,6 +57,9 @@ namespace HsbgCardLookup.Ui
         private bool _arranging;
         private int _tab;          // 0 gifts, 1 trinkets, 2 anomalies, 3 timewarp
         private string _filter;    // gifts only: null = all, else "deathrattle" | "battlecry" | …
+        private int _turn;         // gifts only: 0 = every turn, else the shop turn being asked about
+        private bool _turnAuto = true;   // the turn query follows the live turn until the user picks one
+        private TextBlock _turnText;
         private int _page;
         private StackPanel _list;
         private TextBlock _pager;
@@ -100,6 +103,32 @@ namespace HsbgCardLookup.Ui
             if (act != _ctxApplied) { _ctxApplied = act; SetContext(act); }
             // Someone is arranging another feature: this panel folds so it is not in the way.
             if (act && !_arranging && _expanded) { _expanded = false; SetContent(); Layout(); }
+            // The turn query follows the shop turn while it is on, so "what can I be offered THIS turn"
+            // answers itself as the game moves. Picking a turn by hand stops the following.
+            if (_expanded && _turnAuto && _tab == 0)
+            {
+                int now = LiveTurn();
+                if (now != _turn)
+                {
+                    _turn = now;
+                    Collect();
+                    RenderPage();
+                    RefreshTurnText();
+                }
+            }
+        }
+
+        /// <summary>The shop turn the game is on (the player-facing number), or 0 when no match runs.</summary>
+        private static int LiveTurn()
+        {
+            try
+            {
+                var g = HostServices.Game;
+                if (g == null) return 0;
+                int t = g.TurnNumber;
+                return t > 0 ? t : 0;
+            }
+            catch { return 0; }
         }
 
         private bool _ctxApplied;
@@ -131,7 +160,13 @@ namespace HsbgCardLookup.Ui
         public void Toggle()
         {
             _expanded = !_expanded;
-            if (_expanded) { _page = 0; Collect(); }
+            if (_expanded)
+            {
+                _page = 0;
+                _turnAuto = true;          // opening the panel asks about the turn being played
+                _turn = LiveTurn();
+                Collect();
+            }
             SetContent();
             Layout();
             _log?.Invoke("codex: " + (_expanded ? "open on tab " + _tab : "folded"));
@@ -143,6 +178,8 @@ namespace HsbgCardLookup.Ui
             _tab = tab;
             _expanded = true;
             _page = 0;
+            _turnAuto = true;
+            _turn = LiveTurn();
             Collect();
             SetContent();
             Layout();
@@ -368,7 +405,13 @@ namespace HsbgCardLookup.Ui
             var stack = new StackPanel();
             stack.Children.Add(head);
             stack.Children.Add(tabRow);
-            if (_tab == 0) stack.Children.Add(BuildFilters(s));   // gifts are the ones with a keyword to filter on
+            if (_tab == 0)
+            {
+                // Two different questions, two rows: "what can show up this turn" and "what touches this
+                // keyword". Both narrow the same list and both are off by default except the turn.
+                stack.Children.Add(BuildTurnBar(s));
+                stack.Children.Add(BuildFilters(s));
+            }
             stack.Children.Add(scroll);
             stack.Children.Add(pager);
             host.Child = stack;
@@ -400,6 +443,92 @@ namespace HsbgCardLookup.Ui
                 RenderPage();
             };
             return b;
+        }
+
+        // ── Turn query (gifts only) ─────────────────────────────────────────────────────────────
+
+        /// <summary>The row above the keyword chips: which turn to ask about. Default is the turn being
+        /// played (the panel follows it live); out of a match there is no turn, so it shows every gift.</summary>
+        private FrameworkElement BuildTurnBar(double s)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4 * s) };
+            row.Children.Add(new TextBlock
+            {
+                Text = Strings.T("codex.turn.label"), Foreground = UiKit.TextMuted, FontSize = 9.8 * s,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6 * s, 0)
+            });
+            row.Children.Add(TurnStep("‹", s, -1));
+            _turnText = new TextBlock
+            {
+                Text = TurnLabel(), Foreground = GoldBrush, FontSize = 10.8 * s, FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center, MinWidth = 70 * s, TextAlignment = TextAlignment.Center
+            };
+            row.Children.Add(_turnText);
+            row.Children.Add(TurnStep("›", s, +1));
+
+            bool all = _turn <= 0;
+            var every = new Border
+            {
+                CornerRadius = new CornerRadius(9 * s), Padding = new Thickness(8 * s, 2 * s, 8 * s, 2 * s),
+                Margin = new Thickness(8 * s, 0, 0, 0), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center,
+                Background = all ? Frozen(UiKit.PanelActive) : Brushes.Transparent,
+                BorderBrush = all ? GoldBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Child = new TextBlock
+                {
+                    Text = Strings.T("codex.turn.all"), FontSize = 9.8 * s,
+                    Foreground = all ? GoldBrush : UiKit.TextSecondary
+                }
+            };
+            every.MouseLeftButtonUp += (a, e) =>
+            {
+                if (_arrange.Arranging) return;
+                e.Handled = true;
+                SetTurn(0);
+            };
+            row.Children.Add(every);
+            Tip.Set(row, Strings.T("codex.turn.tip"));
+            return row;
+        }
+
+        private Border TurnStep(string glyph, double s, int step)
+        {
+            var b = new Border
+            {
+                Width = 18 * s, Height = 18 * s, CornerRadius = new CornerRadius(4 * s), Cursor = Cursors.Hand,
+                Background = Frozen(UiKit.RowBg),
+                Child = new TextBlock
+                {
+                    Text = glyph, Foreground = UiKit.TextSecondary, FontSize = 11 * s,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            b.MouseLeftButtonUp += (a, e) =>
+            {
+                if (_arrange.Arranging) return;
+                e.Handled = true;
+                int from = _turn > 0 ? _turn : LiveTurn();
+                SetTurn(Math.Max(1, from + step));
+            };
+            return b;
+        }
+
+        /// <summary>Ask about one turn (1-…), or 0 for every turn. Stops following the live turn.</summary>
+        public void SetTurn(int turn)
+        {
+            _turnAuto = false;
+            _turn = turn < 0 ? 0 : turn;
+            _page = 0;
+            Collect();
+            RenderPage();
+            RefreshTurnText();
+            Layout();
+        }
+
+        private string TurnLabel() => _turn > 0 ? Strings.F("codex.turn.n", _turn) : "—";
+
+        private void RefreshTurnText()
+        {
+            if (_turnText != null) _turnText.Text = TurnLabel();
         }
 
         // ── Keyword filter (gifts only) ─────────────────────────────────────────────────────────
@@ -523,12 +652,16 @@ namespace HsbgCardLookup.Ui
         private void CollectGifts()
         {
             var gifts = DarkGifts.Resolve(_store);
+            // Two independent narrowings: the turn being asked about, then the keyword chips.
+            if (_turn > 0)
+                gifts = gifts.Where(g => g.MinTurn <= _turn && (!g.MaxTurn.HasValue || _turn <= g.MaxTurn.Value)).ToList();
             if (!string.IsNullOrEmpty(_filter))
                 gifts = gifts.Where(g => Matches(g, _filter)).ToList();
-            _entries.Add(new Entry { Section = Strings.T("codex.section.gifts") + "  ·  " + gifts.Count });
+            _entries.Add(new Entry { Section = SectionTitle(gifts.Count) });
             foreach (var g in gifts.OrderBy(g => g.MinTurn).ThenBy(g => g.DisplayName, SearchEngine.NameComparer))
             {
-                string note = string.IsNullOrEmpty(g.Note) ? null : Strings.T(g.Note);
+                string note = !string.IsNullOrEmpty(g.CondText) ? g.CondText
+                            : string.IsNullOrEmpty(g.Note) ? null : Strings.T(g.Note);
                 _entries.Add(new Entry
                 {
                     Name = g.DisplayName,
@@ -538,6 +671,12 @@ namespace HsbgCardLookup.Ui
                     TipText = note != null ? note + " — " + g.DisplayText : g.DisplayText
                 });
             }
+        }
+
+        private string SectionTitle(int count)
+        {
+            string head = _turn > 0 ? Strings.F("codex.section.turn", _turn) : Strings.T("codex.section.gifts");
+            return head + "  ·  " + count;
         }
 
         /// <summary>The window, only when it says something the T-badge does not: "T3+" or "T3–T5".</summary>

@@ -99,6 +99,9 @@ namespace Toolkit.Standalone
                             // --filter <deathrattle|battlecry|endofturn|avenge|divineshield|spellcraft>
                             int fi = Array.IndexOf(args, "--filter");
                             if (fi >= 0 && fi + 1 < args.Length) codex.SetFilter(args[fi + 1]);
+                            // --turn <n>  (0 = every turn)
+                            int ti = Array.IndexOf(args, "--turn");
+                            if (ti >= 0 && ti + 1 < args.Length) codex.SetTurn(int.Parse(args[ti + 1], System.Globalization.CultureInfo.InvariantCulture));
                             break;
                         }
                     case "marker":
