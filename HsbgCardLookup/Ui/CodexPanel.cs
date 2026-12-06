@@ -56,6 +56,7 @@ namespace HsbgCardLookup.Ui
         private bool _expanded;
         private bool _arranging;
         private int _tab;          // 0 gifts, 1 trinkets, 2 anomalies, 3 timewarp
+        private string _filter;    // gifts only: null = all, else "deathrattle" | "battlecry" | …
         private int _page;
         private StackPanel _list;
         private TextBlock _pager;
@@ -367,6 +368,7 @@ namespace HsbgCardLookup.Ui
             var stack = new StackPanel();
             stack.Children.Add(head);
             stack.Children.Add(tabRow);
+            if (_tab == 0) stack.Children.Add(BuildFilters(s));   // gifts are the ones with a keyword to filter on
             stack.Children.Add(scroll);
             stack.Children.Add(pager);
             host.Child = stack;
@@ -399,6 +401,79 @@ namespace HsbgCardLookup.Ui
             };
             return b;
         }
+
+        // ── Keyword filter (gifts only) ─────────────────────────────────────────────────────────
+
+        private static readonly string[] FilterKeys =
+            { null, "deathrattle", "battlecry", "endofturn", "avenge", "divineshield", "spellcraft" };
+        private static readonly string[] FilterLabels =
+            { "codex.filter.all", "codex.filter.deathrattle", "codex.filter.battlecry", "codex.filter.endOfTurn",
+              "codex.filter.avenge", "codex.filter.divineShield", "codex.filter.spellcraft" };
+
+        /// <summary>One chip per keyword a gift can be tied to: "which gifts touch Deathrattle, and from
+        /// which turn" is a question asked before the game, not something to read off a 43-row list.</summary>
+        private FrameworkElement BuildFilters(double s)
+        {
+            var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5 * s) };
+            for (int i = 0; i < FilterKeys.Length; i++)
+            {
+                string f = FilterKeys[i];
+                bool on = string.Equals(_filter ?? "", f ?? "", StringComparison.OrdinalIgnoreCase);
+                var chip = new Border
+                {
+                    CornerRadius = new CornerRadius(9 * s), Padding = new Thickness(7 * s, 2.2 * s, 7 * s, 2.2 * s),
+                    Margin = new Thickness(0, 0, 4 * s, 2 * s), Cursor = Cursors.Hand,
+                    Background = on ? Frozen(UiKit.PanelActive) : Brushes.Transparent,
+                    BorderBrush = on ? GoldBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                    Child = new TextBlock
+                    {
+                        Text = Strings.T(FilterLabels[i]), FontSize = 9.8 * s,
+                        Foreground = on ? GoldBrush : UiKit.TextSecondary
+                    }
+                };
+                string captured = f;
+                chip.MouseLeftButtonUp += (a, b) =>
+                {
+                    if (_arrange.Arranging) return;
+                    b.Handled = true;
+                    SetFilter(captured);
+                };
+                row.Children.Add(chip);
+            }
+            return row;
+        }
+
+        /// <summary>Narrow the gift list to one keyword (null = all). Canvas thread.</summary>
+        public void SetFilter(string f)
+        {
+            if (string.Equals(_filter ?? "", f ?? "", StringComparison.OrdinalIgnoreCase)) return;
+            _filter = f;
+            _page = 0;
+            Collect();       // re-filters the rows and rebuilds the pages
+            SetContent();    // repaints the chips' selected state with the list
+            Layout();
+        }
+
+        /// <summary>Does this gift mention <paramref name="filter"/>? Matched on the English source text and
+        /// the rule metadata, never on the localized condition line (that follows the UI language).</summary>
+        private static bool Matches(DarkGift g, string filter)
+        {
+            string t = (g.Name ?? "") + " " + (g.Text ?? "") + " " + (g.Requires ?? "");
+            switch (filter)
+            {
+                case "deathrattle": return Has(t, "deathrattle");
+                case "battlecry": return Has(t, "battlecry");
+                case "endofturn": return string.Equals(g.Requires, "EndOfTurn", StringComparison.OrdinalIgnoreCase)
+                                        || (Has(t, "end of") && Has(t, "turn"));
+                case "avenge": return Has(t, "avenge");
+                case "divineshield": return Has(t, "divine shield");
+                case "spellcraft": return Has(t, "spellcraft");
+            }
+            return true;
+        }
+
+        private static bool Has(string haystack, string needle) =>
+            haystack.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
 
         // ── Lists ───────────────────────────────────────────────────────────────────────────────
 
@@ -448,7 +523,9 @@ namespace HsbgCardLookup.Ui
         private void CollectGifts()
         {
             var gifts = DarkGifts.Resolve(_store);
-            _entries.Add(new Entry { Section = Strings.T("codex.section.gifts") });
+            if (!string.IsNullOrEmpty(_filter))
+                gifts = gifts.Where(g => Matches(g, _filter)).ToList();
+            _entries.Add(new Entry { Section = Strings.T("codex.section.gifts") + "  ·  " + gifts.Count });
             foreach (var g in gifts.OrderBy(g => g.MinTurn).ThenBy(g => g.DisplayName, SearchEngine.NameComparer))
             {
                 string note = string.IsNullOrEmpty(g.Note) ? null : Strings.T(g.Note);

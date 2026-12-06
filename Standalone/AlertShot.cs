@@ -96,6 +96,9 @@ namespace Toolkit.Standalone
                             var codex = new CodexPanel(store, config, c => log.Add("open: " + c.DisplayName), s2 => log.Add(s2));
                             codex.Show();
                             codex.OpenTab(mode == "codex" ? 0 : mode == "codex-trinkets" ? 1 : mode == "codex-anomalies" ? 2 : 3);
+                            // --filter <deathrattle|battlecry|endofturn|avenge|divineshield|spellcraft>
+                            int fi = Array.IndexOf(args, "--filter");
+                            if (fi >= 0 && fi + 1 < args.Length) codex.SetFilter(args[fi + 1]);
                             break;
                         }
                     case "marker":
