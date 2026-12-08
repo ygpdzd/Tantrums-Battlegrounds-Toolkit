@@ -189,6 +189,7 @@
     <Compile Include="Ui\CardArt.cs" />
     <Compile Include="Ui\CardThumb.cs" />
     <Compile Include="Ui\CodexPanel.cs" />
+    <Compile Include="Ui\HsSkin.cs" />
     <Compile Include="Ui\ArtPack.cs" />
     <Compile Include="Ui\WebpDecoder.cs" />
     <Compile Include="Ui\ResultConverters.cs" />

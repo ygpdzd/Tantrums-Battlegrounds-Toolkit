@@ -147,6 +147,9 @@ namespace Toolkit.Standalone
                         double zx = double.Parse(args[zi + 1]), zy = double.Parse(args[zi + 2]);
                         double zw = double.Parse(args[zi + 3]), zh = double.Parse(args[zi + 4]);
                         double k = double.Parse(args[zi + 5]);
+                        // Render at dpi*k rather than stretching a bitmap: the crop is re-rasterised from
+                        // the vector tree, so a 2x shot shows what the glyphs really look like. Stretching
+                        // (what this used to do) blurs every edge and made honest text look broken.
                         var dv = new DrawingVisual();
                         using (var dc = dv.RenderOpen())
                             dc.DrawRectangle(
@@ -155,8 +158,8 @@ namespace Toolkit.Standalone
                                     Viewbox = new Rect(zx, zy, zw, zh), ViewboxUnits = BrushMappingMode.Absolute,
                                     Stretch = Stretch.Fill
                                 },
-                                null, new Rect(0, 0, zw * k, zh * k));
-                        var zr = new RenderTargetBitmap((int)(zw * k), (int)(zh * k), 96, 96, PixelFormats.Pbgra32);
+                                null, new Rect(0, 0, zw, zh));
+                        var zr = new RenderTargetBitmap((int)(zw * k), (int)(zh * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
                         zr.Render(dv);
                         var zp = new PngBitmapEncoder();
                         zp.Frames.Add(BitmapFrame.Create(zr));
